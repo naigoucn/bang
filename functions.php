@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'BANG_VERSION', '0.13.32' );
+define( 'BANG_VERSION', '1.0.0' );
 
 /**
  * 一次性迁移：旧 pianke 时代的 pk_ 前缀 option / meta key 复制成 bang_。
@@ -93,6 +93,7 @@ require_once get_template_directory() . '/inc/gallery.php';
 require_once get_template_directory() . '/inc/user.php';
 require_once get_template_directory() . '/inc/webauthn.php';
 require_once get_template_directory() . '/inc/quick-login.php';
+require_once get_template_directory() . '/inc/pwa.php';
 require_once get_template_directory() . '/inc/asset-guard.php';
 require_once get_template_directory() . '/inc/comment-moderation.php';
 require_once get_template_directory() . '/inc/link-apply.php';

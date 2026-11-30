@@ -758,15 +758,25 @@ function bang_lost_find_user( $account ) {
 	return get_user_by( 'login', sanitize_user( $account ) );
 }
 
-/** 找回密码 IP 标识（取 forwarded-for 首个，非可信环境仅作限流用） */
+/**
+ * 找回密码 IP 标识（仅用于限流，不做认证）。
+ * 默认只信任 REMOTE_ADDR：X-Forwarded-For 可被客户端任意伪造，直接取首段会让 IP 限流形同虚设。
+ * 若站点确实位于可信反向代理之后，可在 wp-config.php 定义 BANG_TRUST_PROXY 为 true，
+ * 此时取转发链最后一跳（由最外层可信代理追加的那一跳）并校验是否为合法 IP。
+ */
 function bang_lost_ip() {
 	$ip = '';
-	if ( ! empty( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) {
+	$trust_proxy = defined( 'BANG_TRUST_PROXY' ) && BANG_TRUST_PROXY;
+	if ( $trust_proxy && ! empty( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) {
 		$parts = explode( ',', (string) $_SERVER['HTTP_X_FORWARDED_FOR'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-		$ip    = trim( $parts[0] );
+		$last  = trim( end( $parts ) );
+		if ( filter_var( $last, FILTER_VALIDATE_IP ) ) {
+			$ip = $last;
+		}
 	}
 	if ( ! $ip && ! empty( $_SERVER['REMOTE_ADDR'] ) ) {
-		$ip = (string) $_SERVER['REMOTE_ADDR']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$remote = trim( (string) $_SERVER['REMOTE_ADDR'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$ip     = filter_var( $remote, FILTER_VALIDATE_IP ) ? $remote : '';
 	}
 	return $ip ? substr( md5( $ip ), 0, 16 ) : 'unknown';
 }

@@ -672,9 +672,11 @@
 		}
 		var list = link.closest('.bang-toc');
 		if (list) {
-			var prev = list.querySelector('a.is-active');
-			if (prev) { prev.classList.remove('is-active'); }
-			link.classList.add('is-active');
+			/* 与滚动观察器统一用 is-current，避免点击项残留 is-active 造成双重高亮 */
+			Array.prototype.forEach.call(list.querySelectorAll('a.is-current, a.is-active'), function (a) {
+				a.classList.remove('is-current', 'is-active');
+			});
+			link.classList.add('is-current');
 		}
 	});
 	/* 阅读层返回：[data-bang-back] 是真实 <a>，但返回必须回到「来源页」（首页或分类页），
@@ -2015,6 +2017,7 @@
 		});
 	}
 	/* ---------- 帮助中心：搜索 / 展开全部 / 目录高亮 ---------- */
+	var bangHelpIO = null;
 	function bangHelpInit() {
 		var box = document.querySelector('[data-bang-help]');
 		if (!box || box.getAttribute('data-bang-help-ready') === '1') { return; }
@@ -2065,6 +2068,7 @@
 			});
 		}
 		if (links.length && 'IntersectionObserver' in window) {
+			if (bangHelpIO) { bangHelpIO.disconnect(); bangHelpIO = null; }
 			var io = new IntersectionObserver(function (entries) {
 				entries.forEach(function (en) {
 					if (!en.isIntersecting) { return; }
@@ -2074,6 +2078,7 @@
 				});
 			}, { rootMargin: '-12% 0px -72% 0px', threshold: 0 });
 			secs.forEach(function (sec) { io.observe(sec); });
+			bangHelpIO = io;
 		}
 	}
 
@@ -5641,6 +5646,13 @@
 
 		/* 滚动由 homeScroll 逻辑接管（打开文章保持、返回时复原），禁掉 Swup 的自动跳顶 */
 		swup.hooks.on('visit:start', function (visit) {
+			/* 页面级清理：wrapper 内内联脚本（如主题介绍页的轮播定时器）把清理函数
+			   注册到 window.__bangCleanups，离页时统一执行并清空，避免僵尸定时器/监听器 */
+			var cleanups = window.__bangCleanups;
+			if (cleanups && cleanups.length) {
+				window.__bangCleanups = [];
+				cleanups.forEach(function (fn) { try { fn(); } catch (_) {} });
+			}
 			if (visit.scroll) { visit.scroll.reset = false; }
 			/* 点击 / 导航的瞬间就起扫光：不等 HTML 回源、不等 VT 结束。
 			   from 用当前地址更稳（visit.from 此时可能尚未填充）；
@@ -6381,12 +6393,16 @@
 	var bangGeo = window.__pkGeo || (window.__pkGeo = { map: null, info: null, amapKey: '' });
 
 	function bangGeoDestroy() {
-		/* 纯享层挂在 body 不属于交换容器，换页前必须收起，避免残留遮挡新页面 */
-		var pureOn = document.querySelector('.bang-gal-pure.is-on');
-		if (pureOn) {
-			pureOn.classList.remove('is-on', 'awake');
-			document.body.classList.remove('bang-gal-pure-on');
+		/* 纯享层挂在 body 不属于交换容器，换页前必须真正移除节点并清定时器，
+		   否则每次换页都残留一个 .bang-gal-pure 在 body + 一个 awake 定时器 */
+		var pureNode = document.querySelector('.bang-gal-pure');
+		if (pureNode && pureNode.parentNode) { pureNode.parentNode.removeChild(pureNode); }
+		document.body.classList.remove('bang-gal-pure-on');
+		if (bangGalActive) {
+			if (bangGalActive.dispose) { bangGalActive.dispose(); }
+			bangGalActive = null;
 		}
+		if (bangHelpIO) { bangHelpIO.disconnect(); bangHelpIO = null; }
 		if (bangGeo.fullOff) { bangGeo.fullOff(); bangGeo.fullOff = null; }
 		if (bangGeo.info && bangGeo.info.close) { try { bangGeo.info.close(); } catch (e) {} }
 		bangGeo.info = null;
@@ -6614,6 +6630,10 @@
 		}
 	}
 
+	/* 图集查看器活动上下文：document 级委托只在初始化时绑一次，换页只替换当前引用，
+	   避免每次 Swup 换页向 document 叠加 click/keydown handler（闭包持有旧 viewer DOM）。 */
+	var bangGalActive = null;
+
 	/* 单图集页：大图直接呈现，左右翻页 + 底部缩略图（不走全站灯箱，不遮挡侧栏） */
 	function bangGalViewerInit() {
 		var viewer = document.querySelector('[data-bang-gal-viewer]');
@@ -6778,20 +6798,29 @@
 		thumbs.forEach(function (t) {
 			t.addEventListener('click', function () { jump(t.getAttribute('data-bang-gal-jump')); });
 		});
-		document.addEventListener('click', function (e) {
-			if (!document.body.contains(viewer)) { return; }
-			if (e.target.closest('[data-bang-gal-prev]')) { e.preventDefault(); step(-1); return; }
-			if (e.target.closest('[data-bang-gal-next]')) { e.preventDefault(); step(1); return; }
-		});
-		document.addEventListener('keydown', function (e) {
-			if (!document.body.contains(viewer)) { return; }
-			var pureOn = pureOverlay && pureOverlay.classList.contains('is-on');
-			if (pureOn && e.key === 'Escape') { e.preventDefault(); pureClose(); return; }
-			if (e.key === 'ArrowLeft') { step(-1); }
-			else if (e.key === 'ArrowRight') { step(1); }
-		});
+		/* 暴露给全局单例委托：换页时由 bangGeoDestroy 清空，闭包随旧 viewer 一起回收 */
+		bangGalActive = {
+			viewer: viewer,
+			step: step,
+			isPureOn: function () { return !!(pureOverlay && pureOverlay.classList.contains('is-on')); },
+			pureClose: pureClose,
+			dispose: function () { clearTimeout(pureTimer); }
+		};
 		render(true);
 	}
+
+	/* 图集查看器：document 级委托全局只绑一次 */
+	document.addEventListener('click', function (e) {
+		if (!bangGalActive || !document.body.contains(bangGalActive.viewer)) { return; }
+		if (e.target.closest('[data-bang-gal-prev]')) { e.preventDefault(); bangGalActive.step(-1); return; }
+		if (e.target.closest('[data-bang-gal-next]')) { e.preventDefault(); bangGalActive.step(1); return; }
+	});
+	document.addEventListener('keydown', function (e) {
+		if (!bangGalActive || !document.body.contains(bangGalActive.viewer)) { return; }
+		if (bangGalActive.isPureOn() && e.key === 'Escape') { e.preventDefault(); bangGalActive.pureClose(); return; }
+		if (e.key === 'ArrowLeft') { bangGalActive.step(-1); }
+		else if (e.key === 'ArrowRight') { bangGalActive.step(1); }
+	});
 
 	/* ===== 多语言翻译：本地 translate.js =====
 	   首访按浏览器语言自动识别（仅映射到白名单五种，识别不到默认简体中文）；
@@ -7034,6 +7063,48 @@
 		}, 120);
 	});
 
+	/* PWA：注册 Service Worker + 「安装到桌面」入口。
+	   只缓存静态资源（见 inc/pwa.php 的 SW），页面 / 登录态 / 接口始终走网络，
+	   与 Swup 无刷新导航不冲突。beforeinstallprompt 只在支持的浏览器触发一次，
+	   捕获后显示侧栏安装按钮；用户拒绝后本次会话不再重复打扰。 */
+	var bangPwaDeferred = null;
+	function bangPwaInit() {
+		var cfg = (window.bangUser && bangUser.pwa) || {};
+		if (!cfg.on) { return; }
+		/* SW 只在安全上下文可用：https 或本地 localhost/127.0.0.1 */
+		var secure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+		if (secure && 'serviceWorker' in navigator && cfg.swUrl) {
+			navigator.serviceWorker.register(cfg.swUrl, { scope: '/' }).catch(function () {});
+		}
+		/* 已在独立窗口里运行就不显示安装入口 */
+		var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+		if (standalone) { return; }
+		var btn = document.querySelector('[data-bang-pwa-install]');
+		if (btn) {
+			if (bangPwaDeferred) { btn.classList.add('is-available'); }
+			btn.addEventListener('click', function () {
+				if (!bangPwaDeferred) { showToast('当前浏览器暂不支持安装，请用菜单中的「添加到主屏幕」'); return; }
+				bangPwaDeferred.prompt();
+				bangPwaDeferred.userChoice.then(function (choice) {
+					if (choice && choice.outcome === 'accepted') { showToast('正在安装到桌面'); }
+					bangPwaDeferred = null;
+					btn.classList.remove('is-available');
+				}).catch(function () {});
+			}, false);
+		}
+		/* 安装提示事件只能捕获一次，必须 preventDefault 否则浏览器自己弹 */
+		window.addEventListener('beforeinstallprompt', function (e) {
+			e.preventDefault();
+			bangPwaDeferred = e;
+			if (btn) { btn.classList.add('is-available'); }
+		}, false);
+		window.addEventListener('appinstalled', function () {
+			bangPwaDeferred = null;
+			if (btn) { btn.classList.remove('is-available'); }
+			showToast('已安装到桌面');
+		}, false);
+	}
+
 	function bangGeoScan() {
 		bangGeoInitFootprint();
 		bangGalViewerInit();
@@ -7042,6 +7113,7 @@
 	/* 整段包在 bangWhenActivated 里：预渲染时不会提前发评论列表 / 登录态 / 预取请求，
 	   直到页面真正被用户看到。 */
 	bangWhenActivated(function firstPaint() {
+		bangPwaInit();
 		music.init();
 		var toSingle = isSingleUrl(location.href);
 		detailEl = document.getElementById('detail');

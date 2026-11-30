@@ -276,7 +276,7 @@ bang_page_open( '主题介绍', 'Bang · 永久免费的开源 WordPress 主题�
 				<a class="bang-th-btn bang-th-btn-ghost" href="<?php echo esc_url( $bang_repo ); ?>">查看开源源码</a>
 			</div>
 			<div class="bang-th-hero-foot">
-				<div><b>0.13.32</b>当前版本</div>
+				<div><b>1.0.0</b>当前版本</div>
 				<div><b>7.4+</b>PHP 最低</div>
 				<div><b>6.0+</b>WordPress</div>
 				<div><b>1.8 MB</b>主题包</div>
@@ -405,10 +405,10 @@ bang_page_open( '主题介绍', 'Bang · 永久免费的开源 WordPress 主题�
 	<!-- ============ 技术信息 ============ -->
 	<div class="bang-th-sec" id="bang-th-spec">
 		<div class="bang-th-sec-head">
-			<div><span class="bang-th-eyebrow">Specs</span><h3>技术信息</h3><p class="bang-th-lead">最近更新日期：2026 年 11 月 18 日</p></div>
+			<div><span class="bang-th-eyebrow">Specs</span><h3>技术信息</h3><p class="bang-th-lead">最近更新日期：2026 年 11 月 30 日</p></div>
 		</div>
 		<dl class="bang-th-spec">
-			<div><dt>主题版本号</dt><dd>V0.13.32</dd></div>
+			<div><dt>主题版本号</dt><dd>V1.0.0</dd></div>
 			<div><dt>主题价格</dt><dd>永久免费，无付费版本</dd></div>
 			<div><dt>开源协议</dt><dd>GPL v2.0 及以上</dd></div>
 			<div><dt>源码仓库</dt><dd><a class="bang-th-link" href="<?php echo esc_url( $bang_repo ); ?>">github.com/naigoucn/bang</a>，可自由 Fork 与提交 PR</dd></div>
@@ -460,16 +460,24 @@ bang_page_open( '主题介绍', 'Bang · 永久免费的开源 WordPress 主题�
 
 <script>
 (function () {
+	/* 页面级清理注册：本页内联脚本在 Swup wrapper 内，换页时脚本不重跑但定时器仍在，
+	   把清理函数交给 app.js 的 visit:start 钩子统一执行，避免僵尸定时器。 */
+	window.__bangCleanups = window.__bangCleanups || [];
+
 	/* Hero 实况：自动循环播放「共享元素展开」 */
 	var live = document.getElementById('bang-th-live');
 	if (live) {
-		var on = false, timer = null;
+		var on = false, timer = null, bootTimer = null;
 		function tick() { on = !on; live.classList.toggle('is-reading', on); }
 		function start() { if (timer) clearInterval(timer); timer = setInterval(tick, 2600); }
 		/* 先让用户看到卡片流，稍后再展开，才看得出「从卡片长出来」 */
-		setTimeout(function () { tick(); start(); }, 900);
+		bootTimer = setTimeout(function () { tick(); start(); }, 900);
 		var replay = document.getElementById('bang-th-replay');
 		if (replay) replay.addEventListener('click', function () { on = false; live.classList.remove('is-reading'); tick(); start(); });
+		window.__bangCleanups.push(function () {
+			if (timer) clearInterval(timer);
+			if (bootTimer) clearTimeout(bootTimer);
+		});
 	}
 
 	/* 动效实验室：切换场景并重播 CSS 动画 */
@@ -497,6 +505,8 @@ bang_page_open( '主题介绍', 'Bang · 永久免费的开源 WordPress 主题�
 		if (auto) clearInterval(auto);
 		auto = setInterval(function () { cur.classList.remove('is-play'); void cur.offsetWidth; cur.classList.add('is-play'); }, 2600);
 	}
+
+	window.__bangCleanups.push(function () { if (auto) clearInterval(auto); });
 
 	picks.addEventListener('click', function (e) {
 		var b = e.target.closest ? e.target.closest('.bang-th-pick') : null;

@@ -253,7 +253,9 @@ function bang_ql_start( $request ) {
 		);
 		$body = bang_ql_http_get( $login );
 		$json = $body ? json_decode( $body, true ) : null;
-		if ( ! is_array( $json ) || empty( $json['code'] ) || 0 !== (int) $json['code'] || empty( $json['url'] ) ) {
+		/* 成功时 code 恰为 0，不能用 empty() 判断（empty(0) 为 true，
+		   会与下方的 0 !== (int)$code 自相矛盾、导致彩虹登录永远 502）。 */
+		if ( ! is_array( $json ) || ! isset( $json['code'] ) || 0 !== (int) $json['code'] || empty( $json['url'] ) ) {
 			return new WP_Error( 'bang_ql_step1', '获取彩虹登录地址失败，请稍后再试。', array( 'status' => 502 ) );
 		}
 		$url = (string) $json['url'];
@@ -474,7 +476,8 @@ function bang_ql_identity_rainbow( $code, $platform ) {
 		return null;
 	}
 	$json = json_decode( $body, true );
-	if ( ! is_array( $json ) || empty( $json['code'] ) || 0 !== (int) $json['code'] || empty( $json['social_uid'] ) ) {
+	/* 同 start：成功 code 为 0，用 isset 而非 empty，避免永远判失败。 */
+	if ( ! is_array( $json ) || ! isset( $json['code'] ) || 0 !== (int) $json['code'] || empty( $json['social_uid'] ) ) {
 		return null;
 	}
 	return array(

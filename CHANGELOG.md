@@ -1,3 +1,26 @@
+## v1.0.0（2026-11-30）
+
+本版本为**正式发布版**：站点备案通过，版本号由 0.13.32 正式升为 1.0.0。主要新增 PWA「添加到桌面」、全站排版 token 规范、手机端搜索弹窗化，并完成一次全量代码审查，修复 10 项内存泄露 / 安全 / 逻辑问题。
+
+### 正式发布
+- 版本号 `0.13.32` → **1.0.0**，备案通过后发布正式版；六处版本号 + `build/index.js` 内联元数据全量同步，grep 残留为 0。
+
+### 新增功能
+- **PWA（添加到桌面）**：新建 `inc/pwa.php`，用 rewrite + query var 动态输出 `manifest.json` / `sw.js`，不往站点根目录放物理文件。Service Worker 只缓存同源静态资源（stale-while-revalidate），HTML 页面 / `wp-json` / `admin-ajax` / `login` / `user` 一律不缓存，避免 Swup 换页拿旧 HTML 与登录态错乱；缓存名随版本自动刷新。后台 site tab 新增 PWA 设置（开关 / 名称 / 短名 / 图标 / 主题色 / 背景色 / 离线页开关）；侧栏「更多」新增安装按钮（新图标 `install.svg`，仅可安装时显示）。
+- **全站排版规范**：`style.css :root` 建立字号 10 档（12/13/14/15/16/18/22/28/40/52）、行高 5 档（1.4~1.75）、间距 4px 栅格 token；body 基准统一；`style.css` / `blocks.css` 全量收敛碎值到 token（`blocks.css` 带 fallback 保编辑器 iframe 兼容）；解锁卡片作为样板统一内边距 / 字号 / 行高。
+
+### 优化与改进
+- **手机端搜索改弹窗**：顶栏不再显示内联搜索输入框（原会挤压 / 遮挡站点标题），统一点击搜索图标打开 `search-dialog` 弹窗；移除原内联搜索框整套 CSS，复用现有 `openSearch()` / `doSearch()` 逻辑。
+
+### 问题修复（全量代码审查 10 项）
+- **JS 内存泄露 / Swup 生命周期**：图集 document 监听改模块级单例委托 `bangGalActive`；纯享层换页真正 `removeChild()` 并清 `pureTimer`；帮助页 IntersectionObserver 换页 `disconnect()`；主题介绍页定时器接入 `window.__bangCleanups`，由 Swup `visit:start` 统一执行清理。
+- **PHP 安全**：音乐封面取色新增 `bang_music_cover_url_safe()` / `bang_music_ip_blocked()` / `bang_music_safe_image_get()`（http(s) / 禁 userinfo / 端口 80-443 / DNS 后 IP 阻断 / 禁跳转 / 2MB 上限 / 仅 image/*），防 SSRF；找回密码限流默认只用 `REMOTE_ADDR`，仅 `BANG_TRUST_PROXY` 开启时取 XFF 最后一跳并校验，防伪造 header 绕过；AI 发布器 `featured_image` 侧载前做同样的 SSRF 校验。
+- **逻辑 Bug**：`bang_unlock_lock_tip()` 补 `combo` 文案（点赞+评论叠加解锁提示）；目录高亮点击与滚动观察器统一用 `is-current`，消除双重高亮。
+
+### 下载
+- 附件 `Bang-1.0.0.zip`：WordPress 主题安装包，后台上传启用即可。
+- 源码：https://github.com/naigoucn/bang
+
 ## v0.13.32（2026-11-21）
 
 本版本为**正文/侧栏区块体系扩展 + 解锁方式升级 + 图片集与说说视觉重构**版本。阅读解锁扩展为五选一（含点赞+评论叠加），新增文章卡片 / 时间轴 / 下载区块，文章侧栏改为可配置小工具并接入 WP 自定义器，图片集单页新增纯享看图，说说改瀑布流。

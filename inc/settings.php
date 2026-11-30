@@ -24,6 +24,14 @@ function bang_default_options() {
 		'logo_url'         => 'https://cdn.naigou.cn/logo.png',
 		'logo_dark_url'    => '',
 		'site_icon_url'    => '',
+		/* PWA（渐进式 Web 应用 / 添加到桌面） */
+		'pwa_on'           => 1,
+		'pwa_name'         => '',
+		'pwa_short_name'   => '',
+		'pwa_icon_url'     => '',
+		'pwa_theme_color'  => '#ffffff',
+		'pwa_bg_color'     => '#ffffff',
+		'pwa_offline_on'   => 1,
 		'tabbar_style'     => 'float', // 手机端底部导航：float 悬浮胶囊 / flush 贴合底部
 		'slides_mode'      => 'random',
 		'slides_count'     => 5,
@@ -426,6 +434,13 @@ function bang_setting_raw_tabs() {
 			'desc'   => __( '站点图标、深浅色 Logo、时区与备案号。保存后立即在前台生效。', 'bang' ),
 			'fields' => array(
 				array( 'key' => 'site_icon_url', 'type' => 'url', 'media' => true, 'label' => __( '站点图标（Favicon）', 'bang' ), 'desc' => __( '浏览器标签页、书签与添加到桌面的图标，建议 512×512 的 PNG / SVG / ICO。留空则使用 WordPress 自带的站点图标（外观 → 自定义 → 站点身份）。', 'bang' ) ),
+				array( 'key' => 'pwa_on', 'type' => 'checkbox', 'label' => __( '启用 PWA（可安装到桌面）', 'bang' ), 'desc' => __( '开启后浏览器可把本站「安装到手机桌面 / 电脑应用坞」，以独立窗口打开、有启动画面。需要 HTTPS（本地 localhost 例外）。', 'bang' ) ),
+				array( 'key' => 'pwa_name', 'type' => 'text', 'label' => __( '应用名称', 'bang' ), 'desc' => __( '安装到桌面后显示的名称，留空取站点名称。', 'bang' ) ),
+				array( 'key' => 'pwa_short_name', 'type' => 'text', 'label' => __( '应用短名称', 'bang' ), 'desc' => __( '桌面图标下方的小字，留空同应用名称；建议不超过 12 个字。', 'bang' ) ),
+				array( 'key' => 'pwa_icon_url', 'type' => 'url', 'media' => true, 'label' => __( 'PWA 应用图标', 'bang' ), 'desc' => __( '安装后桌面图标与启动画面用图，建议 512×512 的 PNG。留空则依次使用站点图标、站点 Logo。', 'bang' ) ),
+				array( 'key' => 'pwa_theme_color', 'type' => 'text', 'label' => __( '主题色', 'bang' ), 'desc' => __( '浏览器地址栏 / 任务栏与启动画面顶部的颜色，填十六进制如 #ffffff。留空为白色，与主题一致。', 'bang' ) ),
+				array( 'key' => 'pwa_bg_color', 'type' => 'text', 'label' => __( '启动背景色', 'bang' ), 'desc' => __( '应用启动瞬间的背景色，填十六进制如 #ffffff。留空为白色。', 'bang' ) ),
+				array( 'key' => 'pwa_offline_on', 'type' => 'checkbox', 'label' => __( '静态资源离线缓存', 'bang' ), 'desc' => __( '缓存 CSS / JS / 图片 / 字体，弱网与二次访问更快。**页面内容、登录态、评论与接口始终走实时网络，不缓存**，因此不会影响 Swup 换页与账号安全。', 'bang' ) ),
 				array( 'key' => 'logo_url', 'type' => 'url', 'media' => true, 'label' => __( '白色模式 Logo（浅色背景）', 'bang' ), 'desc' => __( '白底 / 浅色模式下侧栏与顶栏显示的 Logo，默认用 CDN 彩色原图；留空则回退为文字站名。也用作作者卡头像的最后兜底。', 'bang' ) ),
 				array( 'key' => 'logo_dark_url', 'type' => 'url', 'media' => true, 'label' => __( '黑色模式 Logo（深色背景）', 'bang' ), 'desc' => __( '黑底 / 深色模式下显示的 Logo，通常放反白版本。留空则沿用「白色模式 Logo」，两种模式显示同一张。', 'bang' ) ),
 				array(
@@ -684,6 +699,7 @@ function bang_setting_fields() {
 			'desc'   => __( '站点身份、Logo、联系方式、打赏、幻灯片与各类展示页。保存后立即在前台生效。', 'bang' ),
 			'groups' => array(
 				__( '站点身份', 'bang' )        => array( 'site_icon_url', 'logo_url', 'logo_dark_url', 'site_timezone', 'icp', 'police_icp', 'footer_text' ),
+				__( 'PWA（添加到桌面）', 'bang' ) => array( 'pwa_on', 'pwa_name', 'pwa_short_name', 'pwa_icon_url', 'pwa_theme_color', 'pwa_bg_color', 'pwa_offline_on' ),
 				__( '语言', 'bang' )            => array( 'lang_default' ),
 				__( '页脚链接', 'bang' )        => array( 'footer_links' ),
 				__( '手机端底部导航', 'bang' )  => array( 'tabbar_style' ),

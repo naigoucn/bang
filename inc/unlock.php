@@ -856,6 +856,7 @@ function bang_unlock_lock_tip( $post_id ) {
 		'like'     => '本文需给文章点赞后阅读。',
 		'comment'  => '本文需发表一条评论后阅读。',
 		'password' => '本文需输入解锁密码后阅读。',
+		'combo'    => '本文需先点赞并发表一条评论后阅读。',
 	);
 	return isset( $map[ $method ] ) ? $map[ $method ] : $map['login'];
 }

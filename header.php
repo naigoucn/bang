@@ -70,6 +70,10 @@ $bang_head_title = $bang_is_single ? get_the_title( get_queried_object_id() ) : 
 			<?php if ( bang_opt( 'footprint_on' ) ) : ?>
 			<a class="pc-nav-link<?php echo is_page( 'footprint' ) ? ' is-active' : ''; ?>" href="<?php echo esc_url( bang_site_page_url( 'footprint' ) ); ?>" aria-label="<?php echo esc_attr( __( '足迹', 'bang' ) ); ?>" title="<?php echo esc_attr( __( '足迹', 'bang' ) ); ?>"><?php echo bang_icon( 'map-pin', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput ?><span><?php echo esc_html( __( '足迹', 'bang' ) ); ?></span></a>
 			<?php endif; ?>
+			<?php /* PWA 安装入口：默认隐藏，浏览器 beforeinstallprompt 触发且后台开启时由 JS 显示 */ ?>
+			<?php if ( function_exists( 'bang_pwa_on' ) && bang_pwa_on() ) : ?>
+			<button class="pc-nav-link bang-pwa-install" type="button" data-bang-pwa-install aria-label="<?php echo esc_attr( __( '安装到桌面', 'bang' ) ); ?>" title="<?php echo esc_attr( __( '安装到桌面', 'bang' ) ); ?>"><?php echo bang_icon( 'install', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput ?><span><?php echo esc_html( __( '安装到桌面', 'bang' ) ); ?></span></button>
+			<?php endif; ?>
 		</nav>
 
 		<?php /* 侧栏迷你音乐播放器（总开关由后台 music_on 控制，函数内判断） */ ?>

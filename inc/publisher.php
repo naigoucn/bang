@@ -34,6 +34,82 @@ function bang_publisher_enabled() {
 }
 
 /**
+ * 特色图外链安全校验（media_sideload_image 会在服务端下载，防 SSRF）：
+ * 只收 http(s)、禁 userinfo、端口限 80/443、DNS 解析后阻断内网/环回/链路本地/云元数据/CGNAT。
+ *
+ * @param string $url 图片外链。
+ * @return bool
+ */
+function bang_publisher_image_url_safe( $url ) {
+	$url = trim( (string) $url );
+	if ( '' === $url || strlen( $url ) > 2048 || ! preg_match( '/^https?:\/\//i', $url ) ) {
+		return false;
+	}
+	$parts = wp_parse_url( $url );
+	if ( ! is_array( $parts ) || empty( $parts['host'] ) ) {
+		return false;
+	}
+	if ( isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
+		return false;
+	}
+	if ( isset( $parts['port'] ) && ! in_array( (int) $parts['port'], array( 80, 443 ), true ) ) {
+		return false;
+	}
+	$host = strtolower( $parts['host'] );
+	$ips  = function_exists( 'gethostbynamel' ) ? gethostbynamel( $host ) : false;
+	if ( is_array( $ips ) ) {
+		if ( ! $ips ) {
+			return false;
+		}
+		foreach ( $ips as $ip ) {
+			if ( bang_publisher_ip_blocked( $ip ) ) {
+				return false;
+			}
+		}
+	} elseif ( bang_publisher_ip_blocked( $host ) ) {
+		return false;
+	}
+	return true;
+}
+
+/**
+ * 内网/特殊用途 IP 判定（IPv4，IPv6 一律拒绝）。
+ *
+ * @param string $ip IP。
+ * @return bool
+ */
+function bang_publisher_ip_blocked( $ip ) {
+	if ( ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) ) {
+		return true;
+	}
+	$p = explode( '.', $ip );
+	$a = (int) $p[0];
+	$b = (int) $p[1];
+	if ( in_array( $a, array( 0, 10, 127 ), true ) ) {
+		return true;
+	}
+	if ( 169 === $a && 254 === $b ) {
+		return true;
+	}
+	if ( 172 === $a && $b >= 16 && $b <= 31 ) {
+		return true;
+	}
+	if ( 192 === $a && 168 === $b ) {
+		return true;
+	}
+	if ( 100 === $a && $b >= 64 && $b <= 127 ) {
+		return true;
+	}
+	if ( 192 === $a && 0 === $b && 0 === (int) $p[2] ) {
+		return true;
+	}
+	if ( 198 === $a && ( 18 === $b || 19 === $b ) ) {
+		return true;
+	}
+	return false;
+}
+
+/**
  * 生成一个新的随机 Token，明文只返回一次，库里只存哈希。
  *
  * @return string 明文 Token。
@@ -192,9 +268,9 @@ function bang_publisher_publish( $request ) {
 		wp_set_post_terms( $post_id, $tags, 'post_tag' );
 	}
 
-	/* 特色图：仅接受 http(s) 外链，交给 WP 侧载到媒体库 */
+	/* 特色图：仅接受 http(s) 外链，交给 WP 侧载到媒体库（服务端会下载，需防 SSRF） */
 	$thumb = trim( (string) $request->get_param( 'featured_image' ) );
-	if ( '' !== $thumb && preg_match( '/^https?:\/\//i', $thumb ) ) {
+	if ( '' !== $thumb && bang_publisher_image_url_safe( $thumb ) ) {
 		if ( ! function_exists( 'media_sideload_image' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/media.php';
 			require_once ABSPATH . 'wp-admin/includes/file.php';

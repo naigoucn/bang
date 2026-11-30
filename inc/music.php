@@ -51,6 +51,123 @@ function bang_music_http_get( $url, $headers = array() ) {
 }
 
 /**
+ * 封面取色的 URL 安全校验（SSRF 防护）：只收 http(s)、禁 userinfo、端口限 80/443、
+ * DNS 解析后逐条阻断内网/环回/链路本地/云元数据/CGNAT 地址。
+ * 与足迹图片代理同一思路，但音乐 CDN 域名随接口变化，故不设域名白名单，只做 IP 层拦截。
+ *
+ * @param string $url 封面外链。
+ * @return bool
+ */
+function bang_music_cover_url_safe( $url ) {
+	$url = trim( (string) $url );
+	if ( '' === $url || strlen( $url ) > 2048 ) {
+		return false;
+	}
+	$parts = wp_parse_url( $url );
+	if ( ! is_array( $parts ) || empty( $parts['scheme'] ) || empty( $parts['host'] ) ) {
+		return false;
+	}
+	if ( ! in_array( strtolower( $parts['scheme'] ), array( 'http', 'https' ), true ) ) {
+		return false;
+	}
+	if ( isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
+		return false;
+	}
+	if ( isset( $parts['port'] ) && ! in_array( (int) $parts['port'], array( 80, 443 ), true ) ) {
+		return false;
+	}
+	$host = strtolower( $parts['host'] );
+	$ips  = function_exists( 'gethostbynamel' ) ? gethostbynamel( $host ) : false;
+	if ( is_array( $ips ) ) {
+		if ( ! $ips ) {
+			return false;
+		}
+		foreach ( $ips as $ip ) {
+			if ( bang_music_ip_blocked( $ip ) ) {
+				return false;
+			}
+		}
+	} elseif ( bang_music_ip_blocked( $host ) ) {
+		return false; /* 解析不到时按字面量 IP 判定 */
+	}
+	return true;
+}
+
+/**
+ * 判断 IP 是否危险（IPv4 内网 / 环回 / 链路本地 / 云元数据 / CGNAT；IPv6 一律拒绝）。
+ *
+ * @param string $ip IP。
+ * @return bool
+ */
+function bang_music_ip_blocked( $ip ) {
+	if ( ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) ) {
+		return true;
+	}
+	$p = explode( '.', $ip );
+	$a = (int) $p[0];
+	$b = (int) $p[1];
+	if ( in_array( $a, array( 0, 10, 127 ), true ) ) {
+		return true;
+	}
+	if ( 169 === $a && 254 === $b ) {
+		return true; /* 云元数据 */
+	}
+	if ( 172 === $a && $b >= 16 && $b <= 31 ) {
+		return true;
+	}
+	if ( 192 === $a && 168 === $b ) {
+		return true;
+	}
+	if ( 100 === $a && $b >= 64 && $b <= 127 ) {
+		return true; /* CGNAT */
+	}
+	if ( 192 === $a && 0 === $b && 0 === (int) $p[2] ) {
+		return true;
+	}
+	if ( 198 === $a && ( 18 === $b || 19 === $b ) ) {
+		return true;
+	}
+	return false;
+}
+
+/**
+ * 封面取色专用 GET：安全校验 + 不跟随重定向 + 2MB 上限 + 仅图片类型。
+ *
+ * @param string $url 封面外链。
+ * @return string|null 图片二进制或 null。
+ */
+function bang_music_safe_image_get( $url ) {
+	if ( ! bang_music_cover_url_safe( $url ) ) {
+		return null;
+	}
+	$res = wp_safe_remote_get(
+		$url,
+		array(
+			'timeout'             => 12,
+			'redirection'         => 0,
+			'limit_response_size' => 2 * 1024 * 1024,
+			'headers'             => array(
+				'Accept'     => 'image/*',
+				'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36',
+				'Referer'    => 'https://music.163.com/',
+			),
+		)
+	);
+	if ( is_wp_error( $res ) ) {
+		return null;
+	}
+	$code = (int) wp_remote_retrieve_response_code( $res );
+	if ( $code < 200 || $code >= 300 ) {
+		return null;
+	}
+	$type = strtolower( (string) wp_remote_retrieve_header( $res, 'content-type' ) );
+	if ( 0 !== strpos( $type, 'image/' ) ) {
+		return null;
+	}
+	return wp_remote_retrieve_body( $res );
+}
+
+/**
  * 简单按 IP 限流：每 60 秒 40 次，防被当免费代理刷。
  */
 function bang_music_rate_ok() {
@@ -143,7 +260,7 @@ function bang_music_cover_tone( $url ) {
 	}
 	$tone = 'dark';
 	if ( function_exists( 'imagecreatefromstring' ) ) {
-		$bytes = bang_music_http_get( $url, array( 'Referer' => 'https://music.163.com/' ) );
+		$bytes = bang_music_safe_image_get( $url );
 		if ( $bytes ) {
 			$img = @imagecreatefromstring( $bytes );
 			if ( $img ) {
