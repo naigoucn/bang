@@ -81,6 +81,7 @@ require_once get_template_directory() . '/inc/settings.php';
 require_once get_template_directory() . '/inc/ai.php';
 require_once get_template_directory() . '/inc/publisher.php';
 require_once get_template_directory() . '/inc/seo.php';
+require_once get_template_directory() . '/inc/seo-agent.php';
 require_once get_template_directory() . '/inc/say.php';
 require_once get_template_directory() . '/inc/author.php';
 require_once get_template_directory() . '/inc/social.php';

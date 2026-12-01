@@ -1967,6 +1967,14 @@ body.bang-body a.bang-side-reward-btn{color:var(--ink)}
      折叠把手 #aside-toggle 仍隐藏，手机抽屉没有折叠概念 */
   .pc-side-icons #aside-theme,
   .pc-side-icons .side-lang{display:inline-flex}
+  /* .aside-toggle 的无边框外观写在 PC 媒体查询内，手机抽屉不生效，这里补齐：
+     与语言按钮同款 34px 纯图标、透明底，去掉浏览器默认 button 边框 */
+  .pc-side-icons #aside-theme{
+    width:34px;height:34px;padding:0;
+    border:0;border-radius:var(--radius);background:transparent;color:var(--ink-2);
+  }
+  .pc-side-icons #aside-theme:hover,
+  .pc-side-icons #aside-theme:focus-visible{color:var(--ink);background:var(--soft)}
   .pc-side-icons .side-lang .bang-lang-btn{height:34px}
   /* 抽屉里没有折叠概念，也不放个人中心入口（tabbar 已有带头像的个人中心） */
   .pc-side-user,.head-user-box,.head-user{display:none}

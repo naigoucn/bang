@@ -36,7 +36,9 @@ $bang_head_title = $bang_is_single ? get_the_title( get_queried_object_id() ) : 
 				<?php if ( $bang_side_logo ) : ?>
 				<?php echo $bang_side_logo; // phpcs:ignore WordPress.Security.EscapeOutput ?>
 				<?php endif; ?>
+				<?php if ( bang_opt( 'side_brand_text_on' ) ) : ?>
 				<span class="pc-side-brand-txt"><?php echo esc_html( get_bloginfo( 'name' ) ); ?></span>
+				<?php endif; ?>
 			</a>
 			<?php /* 手机端抽屉的关闭按钮（PC 侧栏里由 CSS 隐藏） */ ?>
 			<button class="bang-drawer-close" type="button" id="aside-close" aria-label="关闭侧边栏" title="关闭侧边栏"><?php echo bang_icon( 'close', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput ?></button>
