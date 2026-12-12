@@ -10,6 +10,12 @@
 
 GPL-2.0 开源免费，当前版本 1.0.0。
 
+<p align="center">
+  <img src="./screenshot.png" alt="Bang 首页预览" width="49%" />
+  <img src="./preview-reading.png" alt="Bang 阅读层预览" width="49%" />
+</p>
+
+
 ## 特性
 
 - **极简视觉**：白底黑字、12px 圆角、Solar Linear 线性图标，深浅色主题一键切换
