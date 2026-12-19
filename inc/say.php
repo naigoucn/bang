@@ -411,6 +411,11 @@ function bang_say_card_html( $post_id = 0, $context = 'archive' ) {
 	$date_c = (string) get_the_date( 'c', $post_id );
 	$date_h = (string) get_the_date( 'Y.m.d H:i', $post_id );
 	$link   = (string) get_permalink( $post_id );
+	/* 分享链接指向 say 归档页 + 卡片锚点（#say-<id>），打开后由 JS 滚动定位并高亮，
+	   不再暴露不好看的单条详情页 URL；data-say-url 仍保留单条页供 morph 用。 */
+	$archive = function_exists( 'get_post_type_archive_link' ) ? (string) get_post_type_archive_link( 'bang_say' ) : '';
+	if ( '' === $archive ) { $archive = home_url( '/say/' ); }
+	$share_link = trailingslashit( $archive ) . '#say-' . $post_id;
 	$place  = bang_say_location_html( $post_id );
 	$body   = wp_kses_post( wpautop( (string) get_post_field( 'post_content', $post_id ) ) );
 
@@ -425,16 +430,26 @@ function bang_say_card_html( $post_id = 0, $context = 'archive' ) {
 	$html .= '<time class="say-time" datetime="' . esc_attr( $date_c ) . '">' . esc_html( $date_h ) . '</time>';
 	$html .= '</div>';
 	$html .= '</header>';
+	/* 归档态：作者信息独立在白框外部，正文/图片/底部另包一层 .say-card-box 承载白底描边。
+	   article 仅作透明容器（点击 morph / 锚点 id / data-say-id 仍挂其上，JS 无需改动）；
+	   单条页保持旧结构，整卡是一张大卡。 */
+	if ( ! $is_single ) {
+		$html .= '<div class="say-card-box">';
+	}
 	$html .= '<div class="say-content">' . $body . '</div>';
 	$html .= bang_say_gallery_html( $post_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 内部字段均已转义
-	/* 卡片底部：点赞按钮在左，紧跟点赞人头像（最多 3 枚 + 省略号），有位置时靠右 */
+	/* 卡片底部：点赞按钮 + 分享（复制本条说说链接）在左，紧跟点赞人头像（最多 3 枚 + 省略号），位置靠右 */
 	$html .= '<footer class="say-foot">';
 	$html .= bang_say_like_button_html( $post_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 内部字段均已转义
+	$html .= '<button class="say-share-btn" type="button" data-bang-say-share="' . esc_url( $share_link ) . '" aria-label="' . esc_attr__( '复制说说链接', 'bang' ) . '" title="' . esc_attr__( '复制链接', 'bang' ) . '">' . bang_icon( 'share', 15 ) . '</button>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- bang_icon 输出已净化
 	$html .= '<span class="say-likers" data-bang-say-likers>' . bang_say_likers_html( $post_id ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 内部字段均已转义
 	if ( $place ) {
 		$html .= $place; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- bang_say_location_html 内部已转义
 	}
 	$html .= '</footer>';
+	if ( ! $is_single ) {
+		$html .= '</div>'; // .say-card-box
+	}
 	$html .= '</article>';
 	return $html;
 }

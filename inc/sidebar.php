@@ -79,7 +79,7 @@ function bang_sidebar_reward_card_html() {
 		if ( '' === $btn ) {
 			$btn = __( '前往打赏', 'bang' );
 		}
-		$html .= '<a class="bang-side-reward-btn" href="' . esc_url( $link ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $btn ) . '</a>';
+		$html .= '<a class="bang-side-reward-btn" href="' . esc_url( bang_out_url( $link ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $btn ) . '</a>';
 	} else {
 		$html .= '<a class="bang-side-reward-btn" href="' . esc_url( bang_site_page_url( 'reward' ) ) . '">' . esc_html__( '打赏', 'bang' ) . '</a>';
 	}

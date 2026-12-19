@@ -17,10 +17,7 @@ if ( is_category() ) {
 ?>
 <div id="swup-wrapper">
 <main id="main" class="wrap bang-cat-archive">
-	<header class="bang-page-head">
-		<h1 class="bang-page-title"><?php echo esc_html( $bang_archive_title ); ?></h1>
-		<p class="bang-page-sub">共 <?php echo esc_html( (int) $wp_query->found_posts ); ?> 篇文章</p>
-	</header>
+	<?php bang_page_head( $bang_archive_title, sprintf( '共 %d 篇文章', (int) $wp_query->found_posts ) ); ?>
 	<?php if ( have_posts() ) : ?>
 	<div class="feed" id="feed">
 		<?php

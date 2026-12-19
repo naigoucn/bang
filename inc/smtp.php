@@ -71,6 +71,96 @@ function bang_smtp_configure( $phpmailer ) {
 add_action( 'phpmailer_init', 'bang_smtp_configure' );
 
 /**
+ * 是否启用自定义发信模板。
+ *
+ * @return bool
+ */
+function bang_mail_tpl_enabled() {
+	return (int) bang_opt( 'mail_tpl_on' ) > 0;
+}
+
+/**
+ * 内置 HTML 邮件模板（后台留空时使用）。
+ *
+ * @return string
+ */
+function bang_mail_default_template() {
+	return '<div style="max-width:600px;margin:0 auto;padding:32px;background:#fff;color:#111;'
+		. 'font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif;font-size:15px;line-height:1.8">'
+		. '<div style="font-size:18px;font-weight:600;padding-bottom:16px;margin-bottom:24px;border-bottom:1px solid #eee">{{site}}</div>'
+		. '<div>{{content}}</div>'
+		. '<div style="margin-top:32px;padding-top:16px;border-top:1px solid #eee;font-size:12px;color:#888">{{site_url}} · {{date}}</div>'
+		. '</div>';
+}
+
+/**
+ * 给所有 wp_mail 套上 HTML 模板。
+ * 占位符：{{site}} {{site_url}} {{subject}} {{content}} {{date}} {{year}}。
+ * 纯文本正文会转义并把换行转成 <br>，已含 HTML 的正文原样保留。
+ * 用 X-Bang-Tpl 头防重复包装。
+ *
+ * @param array $atts wp_mail 参数。
+ * @return array
+ */
+function bang_mail_wrap_template( $atts ) {
+	if ( ! bang_mail_tpl_enabled() ) {
+		return $atts;
+	}
+	$headers = isset( $atts['headers'] ) ? $atts['headers'] : array();
+	if ( is_array( $headers ) ) {
+		foreach ( $headers as $h ) {
+			if ( is_string( $h ) && 0 === stripos( $h, 'X-Bang-Tpl:' ) ) {
+				return $atts;
+			}
+		}
+	} elseif ( is_string( $headers ) && false !== stripos( $headers, 'X-Bang-Tpl:' ) ) {
+		return $atts;
+	}
+
+	$tpl = trim( (string) bang_opt( 'mail_tpl_html' ) );
+	if ( '' === $tpl ) {
+		$tpl = bang_mail_default_template();
+	}
+	$subject = isset( $atts['subject'] ) ? (string) $atts['subject'] : '';
+	$message = isset( $atts['message'] ) ? (string) $atts['message'] : '';
+	/* 站内邮件正文都是纯文本，转义后再换行转 <br>，避免破坏模板结构 */
+	$content = ( strip_tags( $message ) !== $message ) ? $message : nl2br( esc_html( $message ) );
+
+	$site = wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES );
+	$map  = array(
+		'{{site}}'     => esc_html( $site ),
+		'{{site_url}}' => esc_html( home_url( '/' ) ),
+		'{{subject}}'  => esc_html( $subject ),
+		'{{content}}'  => $content,
+		'{{date}}'     => esc_html( current_time( 'Y-m-d H:i:s' ) ),
+		'{{year}}'     => esc_html( current_time( 'Y' ) ),
+	);
+	$atts['message'] = strtr( $tpl, $map );
+
+	$headers         = is_array( $headers ) ? $headers : ( $headers ? array( $headers ) : array() );
+	$headers[]       = 'Content-Type: text/html; charset=UTF-8';
+	$headers[]       = 'X-Bang-Tpl: 1';
+	$atts['headers'] = $headers;
+	/* 供 phpmailer_init 里确认按 HTML 发送（header 之外的双保险） */
+	$GLOBALS['bang_mail_tpl_active'] = 1;
+	return $atts;
+}
+add_filter( 'wp_mail', 'bang_mail_wrap_template', 20 );
+
+/**
+ * 模板邮件切到 HTML 模式。
+ *
+ * @param PHPMailer\PHPMailer\PHPMailer $phpmailer 实例。
+ */
+function bang_mail_tpl_phpmailer( $phpmailer ) {
+	if ( ! empty( $GLOBALS['bang_mail_tpl_active'] ) ) {
+		$phpmailer->isHTML( true );
+		$GLOBALS['bang_mail_tpl_active'] = 0;
+	}
+}
+add_action( 'phpmailer_init', 'bang_mail_tpl_phpmailer', 30 );
+
+/**
  * 后台「测试发送」：用当前保存的配置发一封信给自己，直接回传成败与错误信息。
  * nonce + manage_options 双重校验，管理员之外一律拒绝。
  * 收件地址取后台「测试收件地址」，留空回退管理员邮箱（测试地址单独存，

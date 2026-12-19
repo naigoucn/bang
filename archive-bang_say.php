@@ -8,10 +8,7 @@ get_header();
 ?>
 <div id="swup-wrapper">
 <main id="main" class="wrap say-page">
-	<header class="say-head">
-		<h1 class="say-title">说说</h1>
-		<p class="say-desc">随手记下的短句与片段。</p>
-	</header>
+	<?php bang_page_head( '说说', '随手记下的短句与片段。' ); ?>
 	<?php if ( have_posts() ) : ?>
 	<?php /* 0.13.25：卡片流，每条说说带作者头像 / 昵称 / 时间，结构统一由 bang_say_card_html() 输出 */ ?>
 	<ol class="say-list">

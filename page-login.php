@@ -18,10 +18,7 @@ $bang_redirect = bang_user_redirect( '' );
 <div id="swup-wrapper">
 <main class="wrap auth-wrap bang-page-wrap bang-page-wide" id="main">
 <div class="bang-page-inner">
-<header class="bang-page-head">
-	<h1 class="bang-page-title">登录</h1>
-	<p class="bang-page-sub">登录后可以点赞、评论，并同步你的阅读记录。</p>
-</header>
+<?php bang_page_head( '登录', '登录后可以点赞、评论，并同步你的阅读记录。' ); ?>
 	<div class="auth-page">
 
 	<?php if ( $bang_user ) : ?>

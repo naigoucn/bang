@@ -16,7 +16,9 @@ $bang_queried  = is_category() || is_tag() ? get_queried_object() : null;
 $bang_has_term = $bang_queried && ! is_wp_error( $bang_queried );
 
 $bang_args = array(
-	'numberposts'      => 30,
+	/* 本地测试：取全量卡片交给前端分页（4 列 × 3 行 = 12/页，200 篇约 17 页）。
+	   正式环境如文章量极大，可改回上限值避免首屏 DOM 过大。 */
+	'numberposts'      => 300,
 	'post_status'      => 'publish',
 	'orderby'          => 'date',
 	'order'            => 'DESC',
@@ -30,6 +32,15 @@ if ( $bang_has_term ) {
 	}
 }
 $bang_posts = get_posts( $bang_args );
+
+/* 一次预热本页全部卡片的图片，避免每张卡片各查一次附件（N+1） */
+if ( function_exists( 'bang_prime_post_images' ) && $bang_posts ) {
+	bang_prime_post_images( wp_list_pluck( $bang_posts, 'ID' ) );
+}
+/* 一次预热卡片分类/标签缓存，避免卡片模板逐篇查 term（N+1） */
+if ( function_exists( 'bang_prime_post_terms' ) && $bang_posts ) {
+	bang_prime_post_terms( wp_list_pluck( $bang_posts, 'ID' ) );
+}
 
 $bang_home    = home_url( '/' );
 ?>
@@ -45,9 +56,13 @@ $bang_home    = home_url( '/' );
 
 	<div class="feed" id="feed">
 		<?php
-		foreach ( $bang_posts as $post ) {
+		foreach ( $bang_posts as $bang_index => $post ) {
 			setup_postdata( $post );
-			get_template_part( 'template-parts/card' );
+			get_template_part(
+				'template-parts/card',
+				null,
+				array( 'bang_eager' => $bang_index < 2 )
+			);
 		}
 		wp_reset_postdata();
 		?>

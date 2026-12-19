@@ -276,7 +276,7 @@ bang_page_open( '主题介绍', 'Bang · 永久免费的开源 WordPress 主题�
 				<a class="bang-th-btn bang-th-btn-ghost" href="<?php echo esc_url( $bang_repo ); ?>">查看开源源码</a>
 			</div>
 			<div class="bang-th-hero-foot">
-				<div><b>1.0.0</b>当前版本</div>
+				<div><b>1.0.1</b>当前版本</div>
 				<div><b>7.4+</b>PHP 最低</div>
 				<div><b>6.0+</b>WordPress</div>
 				<div><b>1.8 MB</b>主题包</div>
@@ -408,7 +408,7 @@ bang_page_open( '主题介绍', 'Bang · 永久免费的开源 WordPress 主题�
 			<div><span class="bang-th-eyebrow">Specs</span><h3>技术信息</h3><p class="bang-th-lead">最近更新日期：2026 年 11 月 30 日</p></div>
 		</div>
 		<dl class="bang-th-spec">
-			<div><dt>主题版本号</dt><dd>V1.0.0</dd></div>
+			<div><dt>主题版本号</dt><dd>V1.0.1</dd></div>
 			<div><dt>主题价格</dt><dd>永久免费，无付费版本</dd></div>
 			<div><dt>开源协议</dt><dd>GPL v2.0 及以上</dd></div>
 			<div><dt>源码仓库</dt><dd><a class="bang-th-link" href="<?php echo esc_url( $bang_repo ); ?>">github.com/naigoucn/bang</a>，可自由 Fork 与提交 PR</dd></div>

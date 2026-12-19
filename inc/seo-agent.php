@@ -359,7 +359,7 @@ function bang_seo_agent_doc( $file ) {
 }
 
 /**
- * 后台「AI」tab 的 SEO Agent 面板：接口地址 + 状态 + 独立 Token + 指令全文。
+ * 后台「SEO」tab 的 SEO Agent 面板：接口地址 + 状态 + 独立 Token + 指令全文。
  *
  * @return string
  */

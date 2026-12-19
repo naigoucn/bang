@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'BANG_VERSION', '1.0.0' );
+define( 'BANG_VERSION', '1.0.1' );
 
 /**
  * 一次性迁移：旧 pianke 时代的 pk_ 前缀 option / meta key 复制成 bang_。
@@ -65,6 +65,39 @@ function bang_migrate_legacy_keys() {
 }
 bang_migrate_legacy_keys();
 
+/**
+ * 版本闸门类 option 转为 autoload（一次性迁移）。
+ *
+ * pwa/talk/fp_proxy 的 rewrite 版本闸门、站点页版本闸门都写成 autoload=no，
+ * 于是每个请求要为它们各查一次 wp_options。这些值都只有一个版本号，体积可忽略，
+ * 并入首次 autoload 查询即可，省去 3~4 次独立查询。
+ *
+ * 迁移推迟到 init（此时 WP 的 alloptions 缓存已完整加载），不手动写 options 缓存组，
+ * 避免引导期污染 alloptions。用 update_option 改 autoload 并留下 autoload=yes 标记，
+ * 后续请求读标记即命中 alloptions，不再跑迁移。
+ */
+function bang_gate_options_autoload() {
+	if ( '1' === get_option( 'bang_gates_autoload_v' ) ) {
+		return;
+	}
+	$gates = array(
+		'bang_pwa_rules_v',
+		'bang_talk_rules_v',
+		'bang_fp_proxy_rules_v',
+		'bang_site_pages_v',
+		'bang_links_migrated',
+		'bang_legacy_keys_migrated',
+	);
+	foreach ( $gates as $name ) {
+		$val = get_option( $name );
+		if ( false !== $val ) {
+			update_option( $name, $val, true ); // 第三个参数 true = autoload=yes
+		}
+	}
+	update_option( 'bang_gates_autoload_v', '1', true );
+}
+add_action( 'init', 'bang_gate_options_autoload', 1 );
+
 require_once get_template_directory() . '/inc/template-tags.php';
 require_once get_template_directory() . '/inc/captcha.php';
 require_once get_template_directory() . '/inc/geetest.php';
@@ -91,6 +124,7 @@ require_once get_template_directory() . '/inc/customizer.php';
 require_once get_template_directory() . '/inc/footprint.php';
 require_once get_template_directory() . '/inc/footprint-proxy.php';
 require_once get_template_directory() . '/inc/gallery.php';
+require_once get_template_directory() . '/inc/optimize.php';
 require_once get_template_directory() . '/inc/user.php';
 require_once get_template_directory() . '/inc/webauthn.php';
 require_once get_template_directory() . '/inc/quick-login.php';
@@ -124,6 +158,27 @@ function bang_setup() {
 	add_editor_style( array( 'assets/css/blocks.css', 'assets/css/editor.css' ) );
 }
 add_action( 'after_setup_theme', 'bang_setup' );
+
+/**
+ * 首页/归档主查询瘦身。
+ *
+ * front-page.php 不用主查询的文章列表——它自己 get_posts(30) 取全量卡片，
+ * 主查询只用来让 WordPress 选中 front-page.php 模板、判定 is_home/is_category。
+ * 因此主查询取 10 篇 + FOUND_ROWS + 三次缓存预热（共 6 次 SQL）属于浪费。
+ * 这里只取 1 篇、关掉计数与预热，把主查询压到 1 次；get_posts 那侧照常预热 30 篇。
+ */
+function bang_lite_main_query( $query ) {
+	if ( is_admin() || ! $query->is_main_query() ) {
+		return;
+	}
+	if ( $query->is_home() || $query->is_category() || $query->is_tag() ) {
+		$query->set( 'posts_per_page', 1 );
+		$query->set( 'no_found_rows', true );
+		$query->set( 'update_post_meta_cache', false );
+		$query->set( 'update_post_term_cache', false );
+	}
+}
+add_action( 'pre_get_posts', 'bang_lite_main_query' );
 
 /**
  * 压缩资源寻址：只有 min 文件存在且不比源文件旧才启用。
@@ -244,6 +299,12 @@ function bang_assets() {
 			'talkOpen' => bang_is_talk_request() ? 1 : 0,
 			/* 界面与交互开关：后台「Bang 设置 → 界面与交互」 */
 			'ui'       => bang_ui_config(),
+			/* 控制台水印的性能指标：SQL 查询次数 / 生成耗时 / 内存峰值（PHP 运行期数据，JS 无法自取） */
+			'perf'     => array(
+				'queries' => isset( $GLOBALS['wpdb'] ) ? (int) $GLOBALS['wpdb']->num_queries : 0,
+				'ms'      => (int) round( ( microtime( true ) - ( isset( $_SERVER['REQUEST_TIME_FLOAT'] ) ? (float) $_SERVER['REQUEST_TIME_FLOAT'] : microtime( true ) ) ) * 1000 ),
+				'memory'  => round( memory_get_peak_usage( true ) / 1048576, 1 ),
+			),
 			)
 		);
 	/* 点赞：登录态、已点赞文章 ID、REST 地址与 nonce */
@@ -283,11 +344,21 @@ function bang_assets() {
 add_action( 'wp_enqueue_scripts', 'bang_assets' );
 
 /**
- * 区块样式改为非阻塞加载：首页卡片本身不用区块 CSS，
- * 没必要让它在首屏白白阻塞 300ms；<noscript> 里留一份正常引用兜底。
+ * 非阻塞加载「首屏用不到」的样式：
+ * - bang-blocks：区块 CSS，首页卡片不用；
+ * - bang-photoswipe / bang-photoswipe-bang：灯箱样式，只在用户点开图片时才需要，
+ *   让它在首屏阻塞 470ms×2 毫无意义（Lighthouse render-blocking-resources 命中）。
+ * 用 media=print + onload 切换，<noscript> 留正常引用兜底。
  */
 function bang_blocks_style_tag( $tag, $handle ) {
-	if ( 'bang-blocks' !== $handle || ! bang_opt( 'lazy_blocks_css' ) || is_admin() ) {
+	if ( is_admin() ) {
+		return $tag;
+	}
+	$lazy_handles = array( 'bang-photoswipe', 'bang-photoswipe-bang' );
+	if ( 'bang-blocks' === $handle && bang_opt( 'lazy_blocks_css' ) ) {
+		$lazy_handles[] = 'bang-blocks';
+	}
+	if ( ! in_array( $handle, $lazy_handles, true ) ) {
 		return $tag;
 	}
 	$lazy = str_replace(
@@ -453,9 +524,10 @@ function bang_category_template( $template ) {
 add_filter( 'template_include', 'bang_category_template' );
 
 /**
- * 评论者个人网站的中转确认页（?bang_go=<url>）
+ * 外链中转确认页（?bang_go=<url>）
  *
- * 评论里的网站图标以 target="_blank" 打开本页，显示目标域名、由用户确认后再前往，
+ * 全站外部链接（友链、评论者网站、正文外链等）统一以 target="_blank" 打开本页，
+ * 显示目标域名、由用户确认后再前往，页面保持纯净、不放任何额外内容。
  * 目标站最终落在新标签页里。全程 no-referrer / noopener / nofollow，不把来源或
  * 窗口权限交给外部站点；bang_safe_comment_site() 只放行 http/https，挡掉伪协议。
  */
@@ -476,6 +548,9 @@ function bang_external_go_page() {
 		$back = $home;
 	}
 
+	/* 站点真实 Logo（深浅色由下方内联 CSS 切换）；未配置时回退文字站名 */
+	$go_logo = function_exists( 'bang_logo_html' ) ? bang_logo_html( 'go-logo', 44, get_bloginfo( 'name' ) ) : '';
+
 	nocache_headers();
 	header( 'Referrer-Policy: no-referrer' );
 	header( 'Content-Type: text/html; charset=' . get_option( 'blog_charset' ) );
@@ -489,31 +564,78 @@ function bang_external_go_page() {
 <script>try{var t=localStorage.getItem('bang-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <style>
 *{box-sizing:border-box}
-:root{--bg:#FFFFFF;--ink:#000000;--line:#E5E5E5;--ink2:#666666;--ink3:#999999;--radius:12px}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#000000;--ink:#FFFFFF;--line:#333333;--ink2:#AAAAAA;--ink3:#777777}}
-:root[data-theme="dark"]{--bg:#000000;--ink:#FFFFFF;--line:#333333;--ink2:#AAAAAA;--ink3:#777777}
+:root{--bg:#FFFFFF;--surface:#F5F5F5;--ink:#000000;--line:#E5E5E5;--ink2:#666666;--ink3:#999999;--radius:12px;--ease:cubic-bezier(.22,.8,.22,1)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#000000;--surface:#111111;--ink:#FFFFFF;--line:#333333;--ink2:#AAAAAA;--ink3:#777777}}
+:root[data-theme="dark"]{--bg:#000000;--surface:#111111;--ink:#FFFFFF;--line:#333333;--ink2:#AAAAAA;--ink3:#777777}
 html,body{height:100%}
-body{margin:0;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-size:15px;line-height:1.75;-webkit-font-smoothing:antialiased}
+body{margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:36px 20px;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-size:15px;line-height:1.75;-webkit-font-smoothing:antialiased}
 .go-card{width:100%;max-width:420px;padding:30px 26px;border:1px solid var(--line);border-radius:var(--radius);text-align:center}
 .go-site{display:block;margin-bottom:16px;font-size:12px;letter-spacing:.14em;color:var(--ink3)}
+.go-logo{display:block;width:44px;height:44px;object-fit:contain;margin:0 auto 16px}
+.go-logo.bang-logo-dark{display:none!important}
+:root[data-theme="dark"] .go-logo.bang-logo-light{display:none!important}
+:root[data-theme="dark"] .go-logo.bang-logo-dark{display:block!important}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .go-logo.bang-logo-light{display:none!important}:root:not([data-theme="light"]) .go-logo.bang-logo-dark{display:block!important}}
 .go-card h1{margin:0 0 10px;font-size:20px;font-weight:600}
 .go-card p{margin:0 0 20px;font-size:13px;line-height:1.8;color:var(--ink2)}
-.go-host{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);font-size:13px;color:var(--ink)}
+.go-url-row{display:flex;align-items:stretch;gap:8px}
+.go-host{flex:1 1 auto;min-width:0;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);font-size:13px;color:var(--ink)}
+.go-copy{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg);color:var(--ink-2);font-size:12px;white-space:nowrap;cursor:pointer;transition:border-color .2s,color .2s}
+.go-copy:hover{border-color:var(--ink3);color:var(--ink)}
 .go-btn{display:block;margin-top:18px;padding:11px 16px;border:1px solid var(--ink);border-radius:var(--radius);background:var(--ink);color:var(--bg);font-size:14px;text-decoration:none;transition:opacity .2s}
 .go-btn:hover{opacity:.82}
+.go-count{margin:10px 0 0;font-size:12px;color:var(--ink3)}
 .go-back{display:inline-block;margin-top:14px;font-size:12px;color:var(--ink3);text-decoration:none}
 .go-back:hover{color:var(--ink)}
 </style>
 </head>
 <body>
 <main class="go-card">
+<?php if ( $go_logo ) : ?>
+<?php echo $go_logo; // phpcs:ignore WordPress.Security.EscapeOutput ?>
+<?php else : ?>
 <span class="go-site"><?php echo esc_html( get_bloginfo( 'name' ) ); ?></span>
+<?php endif; ?>
 <h1>即将离开本站</h1>
-<p>这是评论者留下的外部链接，与本站无关，确认后再继续。</p>
+<p>您正在访问一个外部链接，与本站无关，确认后再继续。</p>
+<div class="go-url-row">
 <span class="go-host"><?php echo esc_html( $host ); ?></span>
-<a class="go-btn" href="<?php echo esc_url( $url ); ?>" rel="noopener noreferrer nofollow" referrerpolicy="no-referrer">继续访问</a>
+<button class="go-copy" id="go-copy" type="button" aria-label="复制目标链接"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg><span id="go-copy-label">复制</span></button>
+</div>
+<a class="go-btn" id="go-btn" href="<?php echo esc_url( $url ); ?>" rel="noopener noreferrer nofollow" referrerpolicy="no-referrer">继续访问</a>
+<p class="go-count" id="go-count" role="status">5 秒后自动跳转</p>
 <a class="go-back" href="<?php echo esc_url( $back ); ?>" rel="nofollow">返回上一页</a>
 </main>
+<script>
+(function(){
+var url = <?php echo wp_json_encode( $url, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ); ?>;
+var sec = 5, count = document.getElementById('go-count'), done = false;
+function go(){ if (done) { return; } done = true; window.location.href = url; }
+var timer = setInterval(function(){
+	sec -= 1;
+	if (count) { count.textContent = sec > 0 ? (sec + ' 秒后自动跳转') : '正在跳转…'; }
+	if (sec <= 0) { clearInterval(timer); go(); }
+}, 1000);
+var btn = document.getElementById('go-btn');
+if (btn) { btn.addEventListener('click', function(){ clearInterval(timer); go(); }); }
+var copy = document.getElementById('go-copy');
+if (copy) {
+	copy.addEventListener('click', function(){
+		var label = document.getElementById('go-copy-label');
+		var ok = function(){ if (label) { label.textContent = '已复制'; setTimeout(function(){ label.textContent = '复制'; }, 1600); } };
+		var fallback = function(){
+			var ta = document.createElement('textarea');
+			ta.value = url; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-9999px';
+			document.body.appendChild(ta); ta.select();
+			try { document.execCommand('copy'); ok(); } catch (e) {}
+			document.body.removeChild(ta);
+		};
+		if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(url).then(ok, fallback); }
+		else { fallback(); }
+	});
+}
+})();
+</script>
 </body>
 </html>
 	<?php

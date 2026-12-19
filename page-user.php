@@ -30,10 +30,7 @@ $bang_sides    = bang_dock_sides();
 <main class="wrap user-wrap bang-user-page" id="main">
 <div class="user-inner">
 <?php /* 与 /say/、/categories/、/links/、/about/ 同版式：宽容器 + 统一标题头 */ ?>
-<header class="bang-page-head">
-	<h1 class="bang-page-title">个人中心</h1>
-	<p class="bang-page-sub">你的资料、点赞与评论。</p>
-</header>
+<?php bang_page_head( '个人中心', '你的资料、点赞与评论。' ); ?>
 <?php if ( ! $bang_user ) : ?>
 
 	<section class="user-auth auth-page">

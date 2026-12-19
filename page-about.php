@@ -113,7 +113,7 @@ bang_page_open( get_the_title( get_queried_object_id() ), $bang_sub, 'bang-about
 			<?php if ( bang_opt( 'gallery_on' ) ) : ?>
 			<a class="bang-about-link" href="<?php echo esc_url( bang_site_page_url( 'gallery' ) ); ?>"><?php esc_html_e( '图片集', 'bang' ); ?><?php echo bang_icon( 'arrow-right', 14 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 由 bang_icon 内部转义 ?></a>
 			<?php endif; ?>
-			<a class="bang-about-link" href="https://github.com/naigoucn/bang" target="_blank" rel="noopener noreferrer">GitHub<?php echo bang_icon( 'external-link', 14 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 由 bang_icon 内部转义 ?></a>
+			<a class="bang-about-link" href="<?php echo esc_url( bang_out_url( 'https://github.com/naigoucn/bang' ) ); ?>" target="_blank" rel="noopener noreferrer">GitHub<?php echo bang_icon( 'external-link', 14 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 由 bang_icon 内部转义 ?></a>
 		</div>
 	</section>
 

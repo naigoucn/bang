@@ -28,6 +28,24 @@ $bang_head_title = $bang_is_single ? get_the_title( get_queried_object_id() ) : 
 
 <aside class="pc-aside" id="pc-aside" aria-label="站点导航">
 	<div class="pc-aside-inner">
+		<?php /* 手机端抽屉顶部品牌区（PC 侧栏隐藏）：Logo + 站名 + 站点描述，填补导航上方空白。
+		       站名 / 描述沿用 side_brand_text_on 开关，关掉后只留图片 Logo。 */ ?>
+		<div class="bang-drawer-head">
+			<a class="bang-drawer-brand" href="<?php echo esc_url( home_url( '/' ) ); ?>" aria-label="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>">
+				<?php $bang_drawer_logo = bang_logo_html( 'bang-drawer-logo', 34, get_bloginfo( 'name' ) ); ?>
+				<?php if ( $bang_drawer_logo ) : ?>
+				<?php echo $bang_drawer_logo; // phpcs:ignore WordPress.Security.EscapeOutput ?>
+				<?php endif; ?>
+				<?php if ( bang_opt( 'side_brand_text_on' ) ) : ?>
+				<span class="bang-drawer-name"><?php echo esc_html( get_bloginfo( 'name' ) ); ?></span>
+				<?php endif; ?>
+			</a>
+			<?php $bang_drawer_desc = get_bloginfo( 'description' ); ?>
+			<?php if ( $bang_drawer_desc && bang_opt( 'side_brand_text_on' ) ) : ?>
+			<p class="bang-drawer-desc"><?php echo esc_html( $bang_drawer_desc ); ?></p>
+			<?php endif; ?>
+		</div>
+
 		<?php /* 搜索框在侧栏最上面：PC 不再有顶栏工具组，搜索 / 登录入口全部收进侧栏 */ ?>
 		<div class="pc-side-top">
 			<?php /* PC 顶栏整条移除后，品牌（Logo 图标 + 站点名称）落在侧栏最上；手机端抽屉里同样显示 */ ?>
@@ -40,8 +58,6 @@ $bang_head_title = $bang_is_single ? get_the_title( get_queried_object_id() ) : 
 				<span class="pc-side-brand-txt"><?php echo esc_html( get_bloginfo( 'name' ) ); ?></span>
 				<?php endif; ?>
 			</a>
-			<?php /* 手机端抽屉的关闭按钮（PC 侧栏里由 CSS 隐藏） */ ?>
-			<button class="bang-drawer-close" type="button" id="aside-close" aria-label="关闭侧边栏" title="关闭侧边栏"><?php echo bang_icon( 'close', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput ?></button>
 			<form class="pc-search" id="pc-search-form" role="search" autocomplete="off">
 				<span class="pc-search-ico" aria-hidden="true"><?php echo bang_icon( 'search', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput ?></span>
 				<input type="search" id="pc-search-input" name="s" placeholder="<?php echo esc_attr( __( '搜索文章', 'bang' ) ); ?>" aria-label="<?php echo esc_attr( __( '搜索文章', 'bang' ) ); ?>" autocomplete="off">
@@ -53,13 +69,13 @@ $bang_head_title = $bang_is_single ? get_the_title( get_queried_object_id() ) : 
 		</div>
 
 		<nav class="pc-nav" aria-label="主导航">
-			<a class="pc-nav-link pc-nav-dup" href="<?php echo esc_url( home_url( '/' ) ); ?>" aria-label="<?php echo esc_attr( __( '首页', 'bang' ) ); ?>" title="<?php echo esc_attr( __( '首页', 'bang' ) ); ?>"><?php echo bang_icon( 'home', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput ?><span><?php echo esc_html( __( '首页', 'bang' ) ); ?></span></a>
+			<a class="pc-nav-link pc-nav-dup<?php echo ( is_front_page() || is_home() ) ? ' is-active' : ''; ?>" href="<?php echo esc_url( home_url( '/' ) ); ?>" aria-label="<?php echo esc_attr( __( '首页', 'bang' ) ); ?>" title="<?php echo esc_attr( __( '首页', 'bang' ) ); ?>"><?php echo bang_icon( 'home', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput ?><span><?php echo esc_html( __( '首页', 'bang' ) ); ?></span></a>
 			<?php $bang_say_url = function_exists( 'get_post_type_archive_link' ) ? get_post_type_archive_link( 'bang_say' ) : ''; ?>
 			<?php if ( $bang_say_url ) : ?>
-			<a class="pc-nav-link pc-nav-dup" href="<?php echo esc_url( $bang_say_url ); ?>" aria-label="<?php echo esc_attr( __( '说说', 'bang' ) ); ?>" title="<?php echo esc_attr( __( '说说', 'bang' ) ); ?>"><?php echo bang_icon( 'message-circle', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput ?><span><?php echo esc_html( __( '说说', 'bang' ) ); ?></span></a>
+			<a class="pc-nav-link pc-nav-dup<?php echo ( is_post_type_archive( 'bang_say' ) || is_singular( 'bang_say' ) ) ? ' is-active' : ''; ?>" href="<?php echo esc_url( $bang_say_url ); ?>" aria-label="<?php echo esc_attr( __( '说说', 'bang' ) ); ?>" title="<?php echo esc_attr( __( '说说', 'bang' ) ); ?>"><?php echo bang_icon( 'message-circle', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput ?><span><?php echo esc_html( __( '说说', 'bang' ) ); ?></span></a>
 			<?php endif; ?>
 			<?php /* 分类单独做成信息页（0.13.10）：直接跳转，不再用侧栏弹层 */ ?>
-			<a class="pc-nav-link pc-nav-dup" href="<?php echo esc_url( bang_site_page_url( 'categories' ) ); ?>" aria-label="<?php echo esc_attr( __( '分类', 'bang' ) ); ?>" title="<?php echo esc_attr( __( '分类', 'bang' ) ); ?>"><?php echo bang_icon( 'layers', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput ?><span><?php echo esc_html( __( '分类', 'bang' ) ); ?></span></a>
+			<a class="pc-nav-link pc-nav-dup<?php echo ( is_page( 'categories' ) || is_category() || is_tag() ) ? ' is-active' : ''; ?>" href="<?php echo esc_url( bang_site_page_url( 'categories' ) ); ?>" aria-label="<?php echo esc_attr( __( '分类', 'bang' ) ); ?>" title="<?php echo esc_attr( __( '分类', 'bang' ) ); ?>"><?php echo bang_icon( 'layers', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput ?><span><?php echo esc_html( __( '分类', 'bang' ) ); ?></span></a>
 			<?php /* 图片集紧随分类（用户指定），从「更多」移出，与主导航同款平铺 */ ?>
 			<?php if ( bang_opt( 'gallery_on' ) ) : ?>
 			<a class="pc-nav-link<?php echo is_page( 'gallery' ) ? ' is-active' : ''; ?>" href="<?php echo esc_url( bang_site_page_url( 'gallery' ) ); ?>" aria-label="<?php echo esc_attr( __( '图片集', 'bang' ) ); ?>" title="<?php echo esc_attr( __( '图片集', 'bang' ) ); ?>"><?php echo bang_icon( 'images', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput ?><span><?php echo esc_html( __( '图片集', 'bang' ) ); ?></span></a>
@@ -71,10 +87,6 @@ $bang_head_title = $bang_is_single ? get_the_title( get_queried_object_id() ) : 
 			<a class="pc-nav-link<?php echo is_page( 'links' ) ? ' is-active' : ''; ?>" href="<?php echo esc_url( bang_site_page_url( 'links' ) ); ?>" aria-label="<?php echo esc_attr( __( '友情链接', 'bang' ) ); ?>" title="<?php echo esc_attr( __( '友情链接', 'bang' ) ); ?>"><?php echo bang_icon( 'link', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput ?><span><?php echo esc_html( __( '友情链接', 'bang' ) ); ?></span></a>
 			<?php if ( bang_opt( 'footprint_on' ) ) : ?>
 			<a class="pc-nav-link<?php echo is_page( 'footprint' ) ? ' is-active' : ''; ?>" href="<?php echo esc_url( bang_site_page_url( 'footprint' ) ); ?>" aria-label="<?php echo esc_attr( __( '足迹', 'bang' ) ); ?>" title="<?php echo esc_attr( __( '足迹', 'bang' ) ); ?>"><?php echo bang_icon( 'map-pin', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput ?><span><?php echo esc_html( __( '足迹', 'bang' ) ); ?></span></a>
-			<?php endif; ?>
-			<?php /* PWA 安装入口：默认隐藏，浏览器 beforeinstallprompt 触发且后台开启时由 JS 显示 */ ?>
-			<?php if ( function_exists( 'bang_pwa_on' ) && bang_pwa_on() ) : ?>
-			<button class="pc-nav-link bang-pwa-install" type="button" data-bang-pwa-install aria-label="<?php echo esc_attr( __( '安装到桌面', 'bang' ) ); ?>" title="<?php echo esc_attr( __( '安装到桌面', 'bang' ) ); ?>"><?php echo bang_icon( 'install', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput ?><span><?php echo esc_html( __( '安装到桌面', 'bang' ) ); ?></span></button>
 			<?php endif; ?>
 		</nav>
 
@@ -138,14 +150,21 @@ $bang_head_title = $bang_is_single ? get_the_title( get_queried_object_id() ) : 
 				<?php if ( $bang_logo ) : ?>
 				<?php echo $bang_logo; // phpcs:ignore WordPress.Security.EscapeOutput ?>
 				<?php endif; ?>
+				<?php /* 文字站名与图片 Logo 共用 side_brand_text_on 开关：关掉后手机端也只留图片，避免 PC 关了手机还显示 */ ?>
+				<?php if ( bang_opt( 'side_brand_text_on' ) ) : ?>
 				<span class="mark-text"><?php echo esc_html( get_bloginfo( 'name' ) ); ?></span>
+				<?php endif; ?>
 			</a>
 		</div>
 		<div class="head-title" id="head-title" aria-hidden="true"><span id="head-title-text"><?php echo esc_html( $bang_head_title ); ?></span></div>
 	<?php /* 工具组只在移动端用（PC 已移除：搜索在侧栏顶部、登录在侧栏底部） */ ?>
 	<nav class="head-tools" aria-label="站点工具">
-		<?php /* 手机端侧栏抽屉入口（PC 顶栏整条隐藏，侧栏常驻，用不到这个按钮） */ ?>
-		<button class="icon-btn" type="button" id="aside-open" aria-label="打开侧边栏" title="打开侧边栏" aria-controls="pc-aside" aria-expanded="false"><?php echo bang_icon( 'menu', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput ?></button>
+		<?php /* 手机端侧栏抽屉开关（PC 顶栏整条隐藏，侧栏常驻，用不到这个按钮）。
+		       菜单图标在抽屉打开时由 CSS 变形成 ×，点同一个按钮即可关闭。 */ ?>
+		<button class="icon-btn bang-drawer-toggle" type="button" id="aside-open" aria-label="打开侧边栏" title="打开侧边栏" aria-controls="pc-aside" aria-expanded="false">
+			<span class="bang-drawer-ico bang-drawer-menu" aria-hidden="true"><?php echo bang_icon( 'menu', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput ?></span>
+			<span class="bang-drawer-ico bang-drawer-x" aria-hidden="true"><?php echo bang_icon( 'close', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput ?></span>
+		</button>
 		<?php /* 手机端顶栏搜索框：inline 输入、输入即搜、回车进搜索页；PC 端整组 head-tools 隐藏 */ ?>
 		<form class="head-search" id="head-search-form" role="search" autocomplete="off">
 			<span class="head-search-ico" aria-hidden="true"><?php echo bang_icon( 'search', 15 ); // phpcs:ignore WordPress.Security.EscapeOutput ?></span>

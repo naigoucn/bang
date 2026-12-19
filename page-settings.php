@@ -21,11 +21,7 @@ $bang_msg  = isset( $_GET['bang_msg'] ) ? sanitize_key( wp_unslash( $_GET['bang_
 <div class="user-inner">
 <?php if ( ! $bang_user ) : ?>
 
-	<header class="bang-page-head">
-		<h1 class="bang-page-title">账号设置</h1>
-		<p class="bang-page-sub">登录后才能修改资料。</p>
-		<a class="say-back bang-settings-back" href="<?php echo esc_url( bang_user_url() ); ?>"><span>返回个人中心</span></a>
-	</header>
+	<?php bang_page_head( '账号设置', '登录后才能修改资料。', '<a class="say-back bang-settings-back" href="' . esc_url( bang_user_url() ) . '"><span>返回个人中心</span></a>' ); ?>
 	<section class="user-auth auth-page">
 		<?php
 		echo bang_auth_card_html(
@@ -62,11 +58,7 @@ $bang_msg  = isset( $_GET['bang_msg'] ) ? sanitize_key( wp_unslash( $_GET['bang_
 	}
 	?>
 
-	<header class="bang-page-head">
-		<h1 class="bang-page-title">账号设置</h1>
-		<p class="bang-page-sub">昵称 / 邮箱 / 密码 / 头像。</p>
-		<a class="say-back bang-settings-back" href="<?php echo esc_url( bang_user_url() ); ?>"><span>返回个人中心</span></a>
-	</header>
+	<?php bang_page_head( '账号设置', '昵称 / 邮箱 / 密码 / 头像。', '<a class="say-back bang-settings-back" href="' . esc_url( bang_user_url() ) . '"><span>返回个人中心</span></a>' ); ?>
 
 	<?php if ( isset( $bang_msgs[ $bang_msg ] ) ) : ?>
 		<p class="user-notice" role="status"><?php echo esc_html( $bang_msgs[ $bang_msg ] ); ?></p>

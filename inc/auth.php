@@ -287,3 +287,92 @@ function bang_auth_robots( $robots ) {
 	return $robots;
 }
 add_filter( 'wp_robots', 'bang_auth_robots' );
+
+/**
+ * 把 WordPress 官方登录地址统一改到主题自带的 /login/。
+ * wp_login_url() 的所有调用（后台未登录跳转、各处登录链接）都走这里。
+ *
+ * @param string $login_url    原生登录地址。
+ * @param string $redirect     登录后要回跳的地址。
+ * @param bool   $force_reauth 是否强制重新认证。
+ * @return string
+ */
+function bang_auth_login_url_override( $login_url, $redirect, $force_reauth ) {
+	$url = bang_auth_url( 'login' );
+	if ( $redirect ) {
+		$url = add_query_arg( 'redirect_to', rawurlencode( $redirect ), $url );
+	}
+	return $url;
+}
+add_filter( 'login_url', 'bang_auth_login_url_override', 10, 3 );
+
+/**
+ * 未登录访问 wp-login.php 时跳主题登录页。
+ * 放行退出 / 找回密码 / 重设密码，避免破坏必要流程。
+ */
+function bang_auth_block_wp_login() {
+	if ( is_user_logged_in() ) {
+		return;
+	}
+	global $pagenow;
+	if ( 'wp-login.php' !== $pagenow ) {
+		return;
+	}
+	$action = isset( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : 'login'; // phpcs:ignore WordPress.Security.NonceVerification
+	if ( in_array( $action, array( 'logout', 'lostpassword', 'rp', 'checkemail' ), true ) ) {
+		return;
+	}
+	bang_auth_go_login();
+}
+add_action( 'init', 'bang_auth_block_wp_login', 1 );
+
+/**
+ * 未登录访问 /wp-admin /admin 时跳主题登录页。
+ * 只拦管理首页，放行 admin-ajax.php 等前台依赖，避免打断 AJAX。
+ */
+function bang_auth_block_wp_admin() {
+	if ( is_user_logged_in() || wp_doing_ajax() || wp_doing_cron() ) {
+		return;
+	}
+	$uri  = isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+	$path = parse_url( $uri, PHP_URL_PATH );
+	$path = '/' . ltrim( is_string( $path ) ? $path : '', '/' );
+	if ( preg_match( '#^/wp-admin/?(?:index\.php)?$#', $path ) || preg_match( '#^/admin/?$#', $path ) ) {
+		bang_auth_go_login();
+	}
+}
+add_action( 'init', 'bang_auth_block_wp_admin', 1 );
+
+/**
+ * 统一跳主题登录页，并带上 redirect_to 便于登录后回跳。
+ */
+function bang_auth_go_login() {
+	$target = bang_auth_url( 'login' );
+	$uri    = isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+	if ( $uri && false === strpos( $uri, 'wp-login.php' ) ) {
+		$target = add_query_arg( 'redirect_to', rawurlencode( home_url( $uri ) ), $target );
+	}
+	wp_safe_redirect( $target, 302 );
+	exit;
+}
+
+/**
+ * 主题 /login/ 页接管官方退出链接（login_url filter 会把 wp_logout_url 指到这里）。
+ * nonce 合法才真的退出，之后回首页。
+ */
+function bang_auth_handle_logout() {
+	if ( ! is_page( 'login' ) ) {
+		return;
+	}
+	$action = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+	if ( 'logout' !== $action ) {
+		return;
+	}
+	$nonce = isset( $_GET['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+	if ( $nonce && wp_verify_nonce( $nonce, 'log-out' ) ) {
+		wp_logout();
+	}
+	wp_safe_redirect( home_url( '/' ) );
+	exit;
+}
+add_action( 'template_redirect', 'bang_auth_handle_logout', 1 );

@@ -37,6 +37,8 @@ function bang_default_options() {
 		'slides_mode'      => 'random',
 		'slides_count'     => 5,
 		'slides_posts'     => '',
+		'slides_html'      => '',
+		'slides_items'     => '',
 		'ticker_on'        => 1,
 		'ticker_tag'       => '公告',
 		'ticker_text'      => bang_ticker_default_text(),
@@ -62,8 +64,6 @@ function bang_default_options() {
 		'notice_later'     => '我记住啦~',
 		'notice_ok'        => '确认',
 		'footer_text'      => '落笔有声，留白有度',
-		/* 页脚链接分组：空行分块，每块首行为列标题，其余行「链接名 | 链接」 */
-		'footer_links'     => "关于\n主题介绍 | /theme/\n文章归档 | /archive/\n关于我们 | /about/\n\n内容\n说说 | /say/\n图片集 | /gallery/\n足迹 | /footprint/\n\n更多\n全部分类 | /categories/\n友情链接 | /links/\n帮助中心 | /help/",
 		'contact_email'    => '',
 		/* SMTP 邮件（0.13.28）：smtp_on 关闭时 wp_mail 走 WordPress 默认发信 */
 		'smtp_on'          => 0,
@@ -79,6 +79,9 @@ function bang_default_options() {
 		/* 语言首选：detect=跟随浏览器；或具体语言代码。访客手动选过语言后个人偏好优先 */
 		'lang_default'     => 'detect',
 		'smtp_test_to'     => '',
+		/* 自定义发信模板：留空用内置 HTML 模板 */
+		'mail_tpl_on'      => 0,
+		'mail_tpl_html'    => '',
 		'icp'              => '粤ICP备2021021036号',
 		'police_icp'       => '粤公网安备44228202000143号',
 		'show_comments'    => 1,
@@ -152,6 +155,23 @@ function bang_default_options() {
 		'lazy_blocks_css'  => 1,
 		'minify_assets'    => 1,
 		'asset_guard'      => 1,
+		/* 国内优化：屏蔽国内用户用不到的 WordPress 默认功能，均可在后台单独关闭 */
+		'opt_block_css'     => 1,
+		'opt_dashicons'     => 1,
+		'opt_classic_styles'=> 1,
+		'opt_embed'         => 1,
+		'opt_translations'  => 1,
+		'opt_php_check'     => 1,
+		'opt_browser_check' => 1,
+		'opt_admin_events'  => 1,
+		'opt_admin_bar'     => 0,
+		'opt_revisions'     => 1,
+		'opt_autosave'      => 1,
+		'opt_trackback'     => 1,
+		'opt_xmlrpc'        => 1,
+		'opt_core_update'   => 0,
+		'opt_file_edit'     => 1,
+		'opt_avatar'        => 'cravatar',
 		'head_code'        => '',
 		'footer_code'      => '',
 		/* AI 摘要：默认关闭，填写 OpenAI 兼容接口后发布文章时自动生成一句摘要 */
@@ -447,7 +467,7 @@ function bang_setting_raw_tabs() {
 				array( 'key' => 'pwa_offline_on', 'type' => 'checkbox', 'label' => __( '静态资源离线缓存', 'bang' ), 'desc' => __( '缓存 CSS / JS / 图片 / 字体，弱网与二次访问更快。**页面内容、登录态、评论与接口始终走实时网络，不缓存**，因此不会影响 Swup 换页与账号安全。', 'bang' ) ),
 				array( 'key' => 'logo_url', 'type' => 'url', 'media' => true, 'label' => __( '白色模式 Logo（浅色背景）', 'bang' ), 'desc' => __( '白底 / 浅色模式下侧栏与顶栏显示的 Logo，默认用 CDN 彩色原图；留空则回退为文字站名。也用作作者卡头像的最后兜底。', 'bang' ) ),
 				array( 'key' => 'logo_dark_url', 'type' => 'url', 'media' => true, 'label' => __( '黑色模式 Logo（深色背景）', 'bang' ), 'desc' => __( '黑底 / 深色模式下显示的 Logo，通常放反白版本。留空则沿用「白色模式 Logo」，两种模式显示同一张。', 'bang' ) ),
-				array( 'key' => 'side_brand_text_on', 'type' => 'checkbox', 'label' => __( '显示文字站名', 'bang' ), 'desc' => __( '侧栏顶部 Logo 旁边显示站点名称文字。只想留图片 Logo 时关掉这里即可，图片与文字可单独开关。', 'bang' ) ),
+				array( 'key' => 'side_brand_text_on', 'type' => 'checkbox', 'label' => __( '显示文字站名', 'bang' ), 'desc' => __( '侧栏顶部 Logo 旁边显示站点名称文字，手机端顶栏同样显示。只想留图片 Logo 时关掉这里即可，图片与文字可单独开关。', 'bang' ) ),
 				array(
 					'key'     => 'site_timezone',
 					'type'    => 'select',
@@ -473,12 +493,6 @@ function bang_setting_raw_tabs() {
 				array( 'key' => 'police_icp', 'type' => 'text', 'label' => __( '公安备案号', 'bang' ), 'desc' => __( '可选，显示在页脚，如「粤公网安备44030000000000号」。', 'bang' ) ),
 				array( 'key' => 'footer_text', 'type' => 'text', 'label' => __( '页脚文字', 'bang' ), 'desc' => __( '显示在站点名之后。', 'bang' ) ),
 				array(
-					'key'  => 'footer_links',
-					'type' => 'links',
-					'label' => __( '页脚链接分组', 'bang' ),
-					'desc'  => __( '按分组填写页脚链接列：每组一个标题，下面是若干「链接名 + 链接」；链接可写站内路径（/about/）或完整网址。删除整部分组即隐藏该列。', 'bang' ),
-				),
-				array(
 					'key'     => 'tabbar_style',
 					'type'    => 'select',
 					'label'   => __( '手机端底部导航样式', 'bang' ),
@@ -498,15 +512,30 @@ function bang_setting_raw_tabs() {
 					'key'     => 'slides_mode',
 					'type'    => 'select',
 					'label'   => __( '首页幻灯片', 'bang' ),
-					'desc'    => __( 'PC 端首页顶部的轮播卡片，只在首页显示（分类页不出现）。', 'bang' ),
+					'desc'    => __( '首页顶部的轮播卡片，只在首页显示（分类页不出现）。填好下方「自选幻灯片」列表后会自动优先使用那张列表；也可在这里显式切换数据源。', 'bang' ),
 					'choices' => array(
+						'items'  => __( '自选：使用下方幻灯片列表', 'bang' ),
 						'random' => __( '自动：随机挑选文章', 'bang' ),
 						'manual' => __( '手动：按下面填写的 ID 顺序', 'bang' ),
+						'html'   => __( '自定义：用 HTML 绘制幻灯片', 'bang' ),
 						'off'    => __( '关闭：不显示幻灯片', 'bang' ),
 					),
 				),
 				array( 'key' => 'slides_count', 'type' => 'number', 'label' => __( '幻灯片数量', 'bang' ), 'desc' => __( '自动模式下随机取几篇，建议 3–5。', 'bang' ), 'min' => 1, 'max' => 8 ),
 				array( 'key' => 'slides_posts', 'type' => 'text', 'label' => __( '指定文章 ID', 'bang' ), 'desc' => __( '仅手动模式生效，逗号分隔，例如 75,7,12；顺序即播放顺序。留空或 ID 全部无效时回退随机。', 'bang' ) ),
+				array(
+					'key'   => 'slides_items',
+					'type'  => 'slides',
+					'label' => __( '自选幻灯片', 'bang' ),
+					'desc'  => __( '逐张添加，每张可选「自选文章」（从已发布文章里挑，标题/摘要/封面/链接自动带入，也能在下方覆盖）或「自定义」（自己填图片、标题、描述与链接）。列表非空时自动优先于上方「自动 / 手动」模式；留空则回退到上方模式。拖动左侧手柄可调整播放顺序。', 'bang' ),
+				),
+				array(
+					'key'   => 'slides_html',
+					'type'  => 'code',
+					'rows'  => 12,
+					'label' => __( '自定义幻灯片 HTML', 'bang' ),
+					'desc'  => __( '仅「自定义」模式生效。每张幻灯片用 <section class="bang-slide-custom">…</section> 包裹，多张顺次排列；可自由写 HTML + 内联 style / class 绘制任意版式（图片、标题、渐变、按钮等），不再套用文章标题+封面的固定模板。只有具备未过滤 HTML 权限的管理员可原样保存，其他角色会被安全过滤。', 'bang' ),
+				),
 				array( 'key' => 'ticker_on', 'type' => 'checkbox', 'label' => __( '首页公告栏', 'bang' ), 'desc' => __( '首页幻灯片下方的一条横向滚动公告，鼠标悬停暂停。', 'bang' ) ),
 				array( 'key' => 'ticker_tag', 'type' => 'text', 'label' => __( '公告栏标签', 'bang' ), 'desc' => __( '条带最左侧黑底小标签的文字，留空则只用底色不显示标签。', 'bang' ) ),
 				array( 'key' => 'ticker_text', 'type' => 'textarea', 'label' => __( '公告栏内容', 'bang' ), 'rows' => 6, 'placeholder' => bang_ticker_default_text(), 'desc' => __( '只滚这里写的内容，不再抓取文章。一行一条，格式「文字 | 链接 | blank」：链接可写站内路径（/about/）或完整网址，第三列填 blank 表示新窗口，后两列可省略。留空则滚灰色占位里的内置文案；要整条隐藏请关闭上方开关。', 'bang' ) ),
@@ -604,11 +633,20 @@ function bang_setting_raw_tabs() {
 			array( 'key' => 'smtp_from', 'type' => 'text', 'label' => __( '发件人地址', 'bang' ), 'desc' => __( '留空则用上方账号作为发件人；必须与服务商允许的发件域名一致，否则会被拒收。', 'bang' ) ),
 			array( 'key' => 'smtp_from_name', 'type' => 'text', 'label' => __( '发件人名称', 'bang' ), 'desc' => __( '收件人看到的发件人名字，留空则用站点名称。', 'bang' ) ),
 			array( 'key' => 'smtp_test_to', 'type' => 'text', 'label' => __( '测试收件地址', 'bang' ), 'desc' => __( '点下方「发送测试邮件」时收信的地址，留空则发给管理员邮箱。', 'bang' ) ),
+			array( 'key' => 'mail_tpl_on', 'type' => 'checkbox', 'label' => __( '启用自定义发信模板', 'bang' ), 'desc' => __( '打开后所有站内邮件（友链申请、需求通知、SMTP 测试等）都会套用下方的 HTML 模板。', 'bang' ) ),
+			array(
+				'key'         => 'mail_tpl_html',
+				'type'        => 'code',
+				'rows'        => 14,
+				'label'       => __( '邮件模板（HTML）', 'bang' ),
+				'placeholder' => '<div>{{site}}</div>\n<div>{{content}}</div>',
+				'desc'        => __( '可用占位符：{{site}} 站点名、{{site_url}} 站点地址、{{subject}} 邮件标题、{{content}} 正文、{{date}} 发送时间、{{year}} 年份。正文会自动转义并换行转 <br>。留空用内置模板（白底、站点名页眉、页脚时间戳）。', 'bang' ),
+			),
 		),
 	),
 		'seo'      => array(
 			'label'  => __( 'SEO', 'bang' ),
-			'desc'   => __( '标题、描述、canonical、Open Graph、结构化数据与站点验证。留空的字段会自动取文章内容。', 'bang' ),
+			'desc'   => __( '标题、描述、canonical、Open Graph、结构化数据与站点验证。留空的字段会自动取文章内容。也可用下方 AI Agent 接口让外部助手读取并优化站点与文章 SEO。', 'bang' ),
 			'fields' => array(
 				array( 'key' => 'seo_home_title', 'type' => 'text', 'label' => __( '首页标题', 'bang' ), 'desc' => __( '留空则使用站点名称。', 'bang' ) ),
 				array( 'key' => 'seo_home_desc', 'type' => 'textarea', 'label' => __( '首页描述', 'bang' ), 'rows' => 2, 'desc' => __( '建议 60–120 字，会输出为 meta description 与 og:description。', 'bang' ) ),
@@ -670,6 +708,33 @@ function bang_setting_raw_tabs() {
 				array( 'key' => 'lazy_blocks_css', 'type' => 'checkbox', 'label' => __( '区块样式非阻塞加载', 'bang' ), 'desc' => __( 'blocks.css 改为 media=print + onload 切换，消除首屏渲染阻塞。', 'bang' ) ),
 				array( 'key' => 'minify_assets', 'type' => 'checkbox', 'label' => __( '使用压缩版 CSS / JS', 'bang' ), 'desc' => __( '存在 style.min.css / app.min.js 且比源文件新时自动启用，否则回退源码。', 'bang' ) ),
 				array( 'key' => 'asset_guard', 'type' => 'checkbox', 'label' => __( '资源加载自检', 'bang' ), 'desc' => __( '访客首次打开时静默检测样式表与交互脚本，加载失败才弹一张提示卡，引导刷新重试（不提供下载）。无视/关闭后 7 天内不再提示。', 'bang' ) ),
+				array( 'key' => 'opt_block_css', 'type' => 'checkbox', 'label' => __( '移除前台区块库样式', 'bang' ), 'desc' => __( '移除 wp-block-library / global-styles。主题自带 blocks.css；若文章使用了 WordPress 核心区块，请关闭此项。', 'bang' ) ),
+				array( 'key' => 'opt_dashicons', 'type' => 'checkbox', 'label' => __( '移除前台 Dashicons', 'bang' ), 'desc' => __( '前台不需要 WordPress 后台字体图标，主题一律使用 SVG 图标。', 'bang' ) ),
+				array( 'key' => 'opt_classic_styles', 'type' => 'checkbox', 'label' => __( '移除经典主题样式', 'bang' ), 'desc' => __( '移除 WP 6.1+ 注入的 classic-theme-styles 内联样式，主题已自带完整样式。', 'bang' ) ),
+				array( 'key' => 'opt_embed', 'type' => 'checkbox', 'label' => __( '禁用 oEmbed 嵌入', 'bang' ), 'desc' => __( '移除 oEmbed 发现链接与前端脚本，禁止文章被外部站点嵌入。', 'bang' ) ),
+				array( 'key' => 'opt_translations', 'type' => 'checkbox', 'label' => __( '禁用翻译更新检查', 'bang' ), 'desc' => __( '后台不再访问 translate.wordpress.org 查询语言包更新，国内常卡 5 秒。纯中文站点建议开启。', 'bang' ) ),
+				array( 'key' => 'opt_php_check', 'type' => 'checkbox', 'label' => __( '屏蔽 PHP 版本检查请求', 'bang' ), 'desc' => __( '拦截后台向 api.wordpress.org 发起的 version-check 请求。注意：会连带隐藏核心更新提示，需要更新提示时请关闭。', 'bang' ) ),
+				array( 'key' => 'opt_browser_check', 'type' => 'checkbox', 'label' => __( '屏蔽浏览器版本检查', 'bang' ), 'desc' => __( '拦截后台的 browse-happy 请求，该项只检查浏览器兼容性，国内通常超时。', 'bang' ) ),
+				array( 'key' => 'opt_admin_events', 'type' => 'checkbox', 'label' => __( '屏蔽社区活动请求', 'bang' ), 'desc' => __( '移除仪表盘「WordPress 新闻 / 社区活动」小工具并拦截其请求，国内超时约 5 秒。', 'bang' ) ),
+				array( 'key' => 'opt_admin_bar', 'type' => 'checkbox', 'label' => __( '关闭后台顶部工具栏', 'bang' ), 'desc' => __( '同时隐藏前台管理员工具条。主题本身不依赖它，需要快速编辑入口时请关闭。', 'bang' ) ),
+				array( 'key' => 'opt_revisions', 'type' => 'checkbox', 'label' => __( '关闭文章修订版本', 'bang' ), 'desc' => __( '修订版本保留 0 份，避免数据库里堆积无用的历史草稿。', 'bang' ) ),
+				array( 'key' => 'opt_autosave', 'type' => 'checkbox', 'label' => __( '关闭编辑器自动保存', 'bang' ), 'desc' => __( '移除自动保存脚本，减少频繁写入 autodraft。手动保存不受影响。', 'bang' ) ),
+				array( 'key' => 'opt_trackback', 'type' => 'checkbox', 'label' => __( '关闭 Trackback / Pingback', 'bang' ), 'desc' => __( '禁止向外部站点发送 ping，也关闭本站的 ping 接收，减少垃圾评论与对外请求。', 'bang' ) ),
+				array( 'key' => 'opt_xmlrpc', 'type' => 'checkbox', 'label' => __( '关闭 XML-RPC 接口', 'bang' ), 'desc' => __( '主题使用 REST 接口，不依赖 XML-RPC；关闭可减少暴力破解入口。', 'bang' ) ),
+				array( 'key' => 'opt_core_update', 'type' => 'checkbox', 'label' => __( '关闭核心自动更新', 'bang' ), 'desc' => __( '由 WordPress 自动升级改为手动升级。默认关闭，需要时再开启。', 'bang' ) ),
+				array( 'key' => 'opt_file_edit', 'type' => 'checkbox', 'label' => __( '禁止在线编辑主题 / 插件文件', 'bang' ), 'desc' => __( '关闭后台「外观 → 主题文件编辑器」与插件文件编辑器，提升安全性。', 'bang' ) ),
+				array(
+					'key'     => 'opt_avatar',
+					'type'    => 'select',
+					'label'   => __( '头像服务', 'bang' ),
+					'desc'    => __( '把 Gravatar 头像替换为国内可访问的镜像。主题前台不使用头像，主要影响后台评论列表与管理界面。', 'bang' ),
+					'choices' => array(
+						'none'     => __( '不修改（使用官方）', 'bang' ),
+						'cravatar' => __( 'Cravatar（推荐）', 'bang' ),
+						'weavatar' => __( 'WeAvatar', 'bang' ),
+						'v2ex'     => __( 'V2EX 镜像', 'bang' ),
+					),
+				),
 				array( 'key' => 'ai_excerpt_on', 'type' => 'checkbox', 'label' => __( 'AI 自动生成文章摘要', 'bang' ), 'desc' => __( '开启后，文章首次发布时调用下方接口生成一句摘要，自动用于 SEO 描述、分享海报与 AI 语义搜索索引。前台零外部请求；未配置或失败时自动回退为正文截取。', 'bang' ) ),
 				array( 'key' => 'ai_api_base', 'type' => 'text', 'label' => __( 'AI 接口地址', 'bang' ), 'placeholder' => 'https://api.openai.com/v1', 'desc' => __( 'OpenAI 兼容的 API 根地址（末尾不要带 /chat/completions）。支持 DeepSeek、通义、智谱、Moonshot、OpenAI 等。', 'bang' ) ),
 				array( 'key' => 'ai_api_key', 'type' => 'text', 'label' => __( 'API Key', 'bang' ), 'placeholder' => 'sk-...', 'desc' => __( '只在服务端调用，绝不下发到浏览器或写入页面。请妥善保管。', 'bang' ) ),
@@ -699,6 +764,7 @@ function bang_setting_fields() {
 		}
 	}
 
+
 	/* 2) 功能域布局：每项 = 新菜单 => array( 分组小标题 => 字段 key 列表 ) */
 	$layout = array(
 		'site'     => array(
@@ -708,13 +774,20 @@ function bang_setting_fields() {
 				__( '站点身份', 'bang' )        => array( 'site_icon_url', 'logo_url', 'logo_dark_url', 'side_brand_text_on', 'site_timezone', 'icp', 'police_icp', 'footer_text' ),
 				__( 'PWA（添加到桌面）', 'bang' ) => array( 'pwa_on', 'pwa_name', 'pwa_short_name', 'pwa_icon_url', 'pwa_theme_color', 'pwa_bg_color', 'pwa_offline_on' ),
 				__( '语言', 'bang' )            => array( 'lang_default' ),
-				__( '页脚链接', 'bang' )        => array( 'footer_links' ),
 				__( '手机端底部导航', 'bang' )  => array( 'tabbar_style' ),
 				__( '作者卡', 'bang' )          => array( 'author_bio_mode', 'author_bio_custom', 'author_bio_api', 'author_bio_fallback' ),
 				__( '联系方式与社交', 'bang' )  => array( 'contact_email', 'social_qq', 'social_wechat', 'social_douyin', 'social_x', 'social_weibo', 'social_github', 'social_bilibili' ),
 				__( '打赏', 'bang' )            => array( 'reward_on', 'reward_qr', 'reward_link', 'reward_title', 'reward_desc', 'reward_btn_text' ),
-				__( '幻灯片与公告栏', 'bang' )  => array( 'slides_mode', 'slides_count', 'slides_posts', 'ticker_on', 'ticker_tag', 'ticker_text' ),
 				__( '足迹与图片集', 'bang' )    => array( 'footprint_on', 'footprint_js_key', 'footprint_web_key', 'footprint_types', 'gallery_on', 'gallery_per_page' ),
+			),
+		),
+		'slides'   => array(
+			'label'  => __( '幻灯片', 'bang' ),
+			'desc'   => __( '首页顶部的幻灯片轮播，以及轮播下方的滚动公告栏。支持自选文章、自选图片、自定义标题描述与链接。', 'bang' ),
+			'groups' => array(
+				__( '自选幻灯片', 'bang' ) => array( 'slides_items' ),
+				__( '播放方式', 'bang' )   => array( 'slides_mode', 'slides_count', 'slides_posts', 'slides_html' ),
+				__( '滚动公告栏', 'bang' ) => array( 'ticker_on', 'ticker_tag', 'ticker_text' ),
 			),
 		),
 		'content'  => array(
@@ -740,12 +813,13 @@ function bang_setting_fields() {
 		),
 		'seo'      => array(
 			'label'  => __( 'SEO', 'bang' ),
-			'desc'   => __( '标题、描述、canonical、Open Graph、结构化数据与站点验证。留空的字段会自动取文章内容。', 'bang' ),
+			'desc'   => __( '标题、描述、canonical、Open Graph、结构化数据与站点验证。留空的字段会自动取文章内容。也可用下方 AI Agent 接口让外部助手读取并优化站点与文章 SEO。', 'bang' ),
 			'groups' => array(
 				__( '基础', 'bang' )            => array( 'seo_home_title', 'seo_home_desc', 'title_sep', 'seo_keywords' ),
 				__( '输出开关', 'bang' )        => array( 'seo_canonical', 'seo_og', 'seo_twitter', 'seo_jsonld', 'og_default_image', 'twitter_site' ),
 				__( 'noindex', 'bang' )         => array( 'noindex_search', 'noindex_archive', 'noindex_404' ),
 				__( '站点验证', 'bang' )        => array( 'google_verify', 'bing_verify', 'baidu_verify' ),
+				__( 'AI Agent 优化接口', 'bang' ) => array( 'seo_agent_on', 'seo_agent_rate' ),
 			),
 		),
 		'ai'       => array(
@@ -754,7 +828,6 @@ function bang_setting_fields() {
 			'groups' => array(
 				__( 'AI 摘要', 'bang' )         => array( 'ai_excerpt_on', 'ai_api_base', 'ai_api_key', 'ai_model' ),
 				__( '发布器接口', 'bang' )      => array( 'publisher_on', 'publisher_rate' ),
-				__( 'SEO Agent 接口', 'bang' )  => array( 'seo_agent_on', 'seo_agent_rate' ),
 			),
 		),
 		'mail'     => array(
@@ -762,14 +835,19 @@ function bang_setting_fields() {
 			'desc'   => __( '用 SMTP 发信：填好主机 / 端口 / 账号密码后打开开关，站内所有 wp_mail（友链申请通知等）都会改走这台服务器。', 'bang' ),
 			'groups' => array(
 				__( 'SMTP 配置', 'bang' )       => array( 'smtp_on', 'smtp_host', 'smtp_port', 'smtp_encryption', 'smtp_user', 'smtp_pass', 'smtp_from', 'smtp_from_name', 'smtp_test_to' ),
+			__( '发信模板', 'bang' )       => array( 'mail_tpl_on', 'mail_tpl_html' ),
 			),
 		),
 		'advanced' => array(
 			'label'  => __( '高级', 'bang' ),
 			'desc'   => __( '前台资源优化与自定义代码。自定义代码仅管理员可编辑，会原样输出。', 'bang' ),
 			'groups' => array(
-				__( '性能优化', 'bang' )        => array( 'clean_wp_head', 'lazy_blocks_css', 'minify_assets', 'asset_guard' ),
-				__( '自定义代码', 'bang' )      => array( 'head_code', 'footer_code' ),
+				__( '性能优化', 'bang' )          => array( 'clean_wp_head', 'lazy_blocks_css', 'minify_assets', 'asset_guard' ),
+				__( '国内优化 · 前台清理', 'bang' ) => array( 'opt_block_css', 'opt_dashicons', 'opt_classic_styles', 'opt_embed' ),
+				__( '国内优化 · 后台提速', 'bang' ) => array( 'opt_translations', 'opt_php_check', 'opt_browser_check', 'opt_admin_events', 'opt_admin_bar' ),
+				__( '国内优化 · 功能限制', 'bang' ) => array( 'opt_revisions', 'opt_autosave', 'opt_trackback', 'opt_xmlrpc', 'opt_core_update', 'opt_file_edit' ),
+				__( '国内优化 · 头像服务', 'bang' ) => array( 'opt_avatar' ),
+				__( '自定义代码', 'bang' )        => array( 'head_code', 'footer_code' ),
 			),
 		),
 	);
@@ -937,6 +1015,39 @@ function bang_sanitize_options( $input ) {
 				case 'code':
 					$out[ $key ] = $can_code ? $val : wp_kses_post( $val );
 					break;
+				case 'slides':
+					/* 自选幻灯片：JSON 数组，逐字段白名单清洗后再编码回去 */
+					$decoded = json_decode( $val, true );
+					$clean   = array();
+					if ( is_array( $decoded ) ) {
+						foreach ( $decoded as $one ) {
+							if ( ! is_array( $one ) ) {
+								continue;
+							}
+						$type    = ( isset( $one['type'] ) && is_scalar( $one['type'] ) && 'custom' === $one['type'] ) ? 'custom' : 'post';
+						$pid_raw = isset( $one['post_id'] ) && is_scalar( $one['post_id'] ) ? $one['post_id'] : 0;
+						$post_id = absint( $pid_raw );
+						$img_raw = isset( $one['image'] ) && is_scalar( $one['image'] ) ? trim( (string) $one['image'] ) : '';
+						$lnk_raw = isset( $one['link'] ) && is_scalar( $one['link'] ) ? trim( (string) $one['link'] ) : '';
+						$row     = array(
+							'type'    => $type,
+							'post_id' => $post_id,
+							'image'   => $img_raw ? esc_url_raw( $img_raw ) : '',
+							'title'   => isset( $one['title'] ) ? sanitize_text_field( $one['title'] ) : '',
+							'desc'    => isset( $one['desc'] ) ? sanitize_textarea_field( $one['desc'] ) : '',
+							'link'    => $lnk_raw ? esc_url_raw( $lnk_raw ) : '',
+						);
+							if ( 'post' === $type && ! $post_id ) {
+								continue;
+							}
+							if ( 'custom' === $type && '' === $row['image'] && '' === $row['title'] && '' === $row['link'] ) {
+								continue;
+							}
+							$clean[] = $row;
+						}
+					}
+					$out[ $key ] = $clean ? wp_json_encode( array_values( $clean ) ) : '';
+					break;
 				case 'select':
 					$choices     = array_keys( $field['choices'] );
 					$out[ $key ] = in_array( $val, $choices, true ) ? $val : '';
@@ -1090,6 +1201,54 @@ function bang_render_field( $field, $value ) {
 	}
 	echo '<label class="bang-f-t" for="' . esc_attr( $id ) . '">' . esc_html( $field['label'] ) . '</label>';
 	switch ( $type ) {
+		case 'slides':
+			/* 自选幻灯片：可视化列表编辑器，隐藏 textarea 承载 JSON（格式与前台解析一致） */
+			$bang_posts = get_posts(
+				array(
+					'numberposts'      => 300,
+					'post_status'      => 'publish',
+					'post_type'        => 'post',
+					'orderby'          => 'date',
+					'order'            => 'DESC',
+					'fields'           => 'ids',
+					'suppress_filters' => true,
+				)
+			);
+			$bang_sel = json_decode( (string) $value, true );
+			if ( is_array( $bang_sel ) ) {
+				foreach ( $bang_sel as $bang_row ) {
+					if ( is_array( $bang_row ) && ! empty( $bang_row['post_id'] ) ) {
+						$bang_posts[] = (int) $bang_row['post_id'];
+					}
+				}
+			}
+			$bang_posts    = array_values( array_unique( array_map( 'intval', $bang_posts ) ) );
+			$bang_post_map = array();
+			foreach ( $bang_posts as $bang_pid ) {
+				$bang_img = '';
+				if ( function_exists( 'bang_post_images' ) ) {
+					$bang_imgs = bang_post_images( $bang_pid );
+					if ( $bang_imgs ) {
+						$bang_img = wp_get_attachment_image_url( $bang_imgs[0], 'large' );
+					}
+				}
+				if ( ! $bang_img ) {
+					$bang_img = get_the_post_thumbnail_url( $bang_pid, 'large' );
+				}
+				$bang_post_map[] = array(
+					'id'      => (int) $bang_pid,
+					'title'   => get_the_title( $bang_pid ),
+					'excerpt' => function_exists( 'bang_slide_excerpt' ) ? bang_slide_excerpt( $bang_pid ) : '',
+					'image'   => $bang_img ? esc_url_raw( $bang_img ) : '',
+					'url'     => get_permalink( $bang_pid ),
+				);
+			}
+			echo '<div class="bang-f-slides" data-bang-slides data-bang-slide-posts="' . esc_attr( wp_json_encode( $bang_post_map ) ) . '">';
+			echo '<div class="bang-f-slides-list" data-bang-slides-list></div>';
+			echo '<button type="button" class="button bang-f-slides-add" data-bang-slides-add>＋ ' . esc_html__( '添加幻灯片', 'bang' ) . '</button>';
+			echo '<textarea id="' . esc_attr( $id ) . '" name="' . esc_attr( $name ) . '" class="bang-f-slides-data" hidden>' . esc_textarea( (string) $value ) . '</textarea>';
+			echo '</div>';
+			break;
 		case 'links':
 			/* 结构化页脚链接编辑：可视化增删分组/链接，隐藏 textarea 承载序列化文本（复用前台解析） */
 			echo '<div class="bang-f-links" data-bang-links="' . esc_attr( $id ) . '">';
@@ -1275,6 +1434,8 @@ function bang_render_settings_page() {
 	$tabs    = bang_setting_fields();
 	$active  = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'site';
 	$active  = ( isset( $tabs[ $active ] ) || 'backup' === $active ) ? $active : 'site';
+	/* 子菜单独立成页：group = 当前功能域内的分组序号，缺省显示第一个分组 */
+	$group_i = isset( $_GET['group'] ) ? absint( $_GET['group'] ) : 0;
 	$options = bang_options();
 	$base    = admin_url( 'admin.php?page=bang-settings' );
 	$icons   = array(
@@ -1283,6 +1444,7 @@ function bang_render_settings_page() {
 		'general'  => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.5C14 12.8431 15.3431 11.5 17 11.5C18.6568 11.5 20 12.8431 20 14.5C20 16.1569 18.6568 17.5 17 17.5C15.3431 17.5 14 16.1569 14 14.5Z" stroke-linecap="round" stroke="currentColor"/> <path d="M3.99998 9.5C3.99998 11.1569 5.34312 12.5 6.99998 12.5C8.65683 12.5 9.99998 11.1569 9.99998 9.5C9.99998 7.84315 8.65683 6.5 6.99998 6.5C5.34312 6.5 3.99998 7.84315 3.99998 9.5Z" stroke-linecap="round" stroke="currentColor"/> <path d="M16.959 9L16.959 2" stroke-linecap="round" stroke="currentColor"/> <path d="M6.95898 15L6.95898 22" stroke-linecap="round" stroke="currentColor"/> <path d="M16.959 22L16.959 20" stroke-linecap="round" stroke="currentColor"/> <path d="M6.95898 2L6.95898 4" stroke-linecap="round" stroke="currentColor"/></svg>',
 		'site'      => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="10" r="7" stroke-linecap="round" stroke="currentColor"/> <path d="M4 16.5623C5.88838 18.6722 8.63263 20 11.687 20C17.3827 20 22 15.3827 22 9.68699C22 6.63263 20.6722 3.88838 18.5623 2" stroke-linecap="round" stroke="currentColor"/> <path d="M7.27441 4.8355C7.89871 5.52627 8.80985 6.84054 8.93082 8.23681C9.06209 9.75203 10.0265 10.9833 11.4997 10.9999C12.0659 11.0063 12.6385 10.5822 12.637 9.99503C12.6366 9.81347 12.6077 9.62783 12.5624 9.45704C12.4995 9.21949 12.494 8.9462 12.6247 8.66663C13.0821 7.68861 13.9818 7.4259 14.6946 6.89475C15.0108 6.65919 15.2992 6.41068 15.4264 6.21051C15.7298 5.73283 16.0333 4.84227 15.9967 4.25259" stroke-linecap="round" stroke="currentColor"/> <path d="M18.8194 11.5868C18.5711 12.3119 18.0284 13.2562 16.1455 13.2759C16.1455 13.2759 13.9497 13.2759 13.291 14.5172C12.8053 15.4325 13.0283 16.418 13.2382 16.8908" stroke-linecap="round" stroke="currentColor"/> <path d="M12 22V20" stroke-linecap="round" stroke="currentColor"/> <path d="M12 22H10" stroke-linecap="round" stroke="currentColor"/> <path d="M14 22H12" stroke-linecap="round" stroke="currentColor"/></svg>',
 		'slide'     => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22C7.28595 22 4.92893 22 3.46447 20.5355C2 19.0711 2 16.714 2 12C2 7.28595 2 4.92893 3.46447 3.46447C4.92893 2 7.28595 2 12 2C16.714 2 19.0711 2 20.5355 3.46447C22 4.92893 22 7.28595 22 12C22 16.714 22 19.0711 20.5355 20.5355C19.0711 22 16.714 22 12 22Z" stroke-linecap="round" stroke="currentColor"/> <circle cx="16" cy="8" r="2" stroke-linecap="round" stroke="currentColor"/> <path d="M2 12.5001L3.75159 10.9675C4.66286 10.1702 6.03628 10.2159 6.89249 11.0721L11.1822 15.3618C11.8694 16.0491 12.9512 16.1428 13.7464 15.5839L14.0446 15.3744C15.1888 14.5702 16.7369 14.6634 17.7765 15.599L21 18.5001" stroke-linecap="round" stroke="currentColor"/></svg>',
+		'slides'    => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2.5" stroke="currentColor"/> <circle cx="8" cy="9.5" r="1.6" stroke="currentColor"/> <path d="M3 17l5-4.5 4 3.5 3.5-3 5.5 4.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/></svg>',
 		'contact'   => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 20H14C17.7712 20 19.6569 20 20.8284 18.8284C22 17.6569 22 15.7712 22 12C22 8.22876 22 6.34315 20.8284 5.17157C19.6569 4 17.7712 4 14 4H10C6.22876 4 4.34315 4 3.17157 5.17157C2 6.34315 2 8.22876 2 12C2 15.7712 2 17.6569 3.17157 18.8284C4.34315 20 6.22876 20 10 20Z" stroke-linecap="round" stroke="currentColor"/> <path d="M6 8L8.1589 9.79908C9.99553 11.3296 10.9139 12.0949 12 12.0949C13.0861 12.0949 14.0045 11.3296 15.8411 9.79908L18 8" stroke-linecap="round" stroke="currentColor"/></svg>',
 		'reward'    => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.96173 18.9108C6.01943 16.5913 2 14 2 9.13704C2 4.2741 7.50016 0.825403 12 5.50057C16.4998 0.825403 22 4.2741 22 9.13704C22 14 17.9806 16.5913 15.0383 18.9108C14 19.7293 13 20.4999 12 20.4999C11 20.4999 10 19.7293 8.96173 18.9108Z" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/></svg>',
 		'ranking'   => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22C7.28595 22 4.92893 22 3.46447 20.5355C2 19.0711 2 16.714 2 12C2 7.28595 2 4.92893 3.46447 3.46447C4.92893 2 7.28595 2 12 2C16.714 2 19.0711 2 20.5355 3.46447C22 4.92893 22 7.28595 22 12C22 16.714 22 19.0711 20.5355 20.5355C19.0711 22 16.714 22 12 22Z" stroke-linecap="round" stroke="currentColor"/> <path d="M7 14L9.29289 11.7071C9.68342 11.3166 10.3166 11.3166 10.7071 11.7071L12.2929 13.2929C12.6834 13.6834 13.3166 13.6834 13.7071 13.2929L17 10M14.5 10H17V12.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/></svg>',
@@ -1298,7 +1460,7 @@ function bang_render_settings_page() {
 		'backup'   => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12" stroke="currentColor"/><path d="M8 11l4 4 4-4" stroke="currentColor"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor"/></svg>',
 	);
 
-	/* 二级子菜单：每个功能域的小标题即子项，点击后直滚到对应设置组 */
+	/* 二级子菜单：每个功能域的小标题即子项；每个子项独立成页 */
 	$tab_groups = array();
 	foreach ( $tabs as $slug => $tab ) {
 		$groups = array();
@@ -1309,6 +1471,19 @@ function bang_render_settings_page() {
 		}
 		$tab_groups[ $slug ] = $groups;
 	}
+	/* 页面主标题取当前子菜单名（如「阅读解锁」）；域标题 + 域简介降为副标题。
+	   backup 无子菜单，仍用「设置备份」做主标题。 */
+	$page_title = __( '设置备份', 'bang' );
+	if ( isset( $tabs[ $active ] ) ) {
+		/* 先按当前域分组数校正序号：刷新 ?group=N 且 N 越界时，标题与显示分组同时回退到第一组 */
+		$_ag = array();
+		foreach ( $tabs[ $active ]['fields'] as $_f ) {
+			$_g = isset( $_f['group'] ) ? $_f['group'] : '';
+			if ( ! in_array( $_g, $_ag, true ) ) { $_ag[] = $_g; }
+		}
+		if ( $group_i >= count( $_ag ) ) { $group_i = 0; }
+		$page_title = isset( $tab_groups[ $active ][ $group_i ] ) ? $tab_groups[ $active ][ $group_i ] : $tabs[ $active ]['label'];
+	}
 
 	echo '<div class="bang-set">';
 	echo '<header class="bang-set-head">'
@@ -1317,16 +1492,16 @@ function bang_render_settings_page() {
 		. '<span class="bang-set-ttl">'
 		. '<h1>' . esc_html__( 'Bang', 'bang' ) . '<span class="bang-set-edition">' . esc_html__( 'INK', 'bang' ) . '</span></h1>'
 		. '<p>' . esc_html__( '极简博客主题 · 落笔有声，留白有度。卡片时间线 + 阅读层，移动端优先。', 'bang' ) . '</p>'
-		. '<span class="bang-set-meta"><span class="bang-set-ver">v' . esc_html( BANG_VERSION ) . '</span><span class="bang-set-oss">GPL-2.0 · <a href="https://github.com/naigoucn/bang" target="_blank" rel="noopener noreferrer">github.com/naigoucn/bang</a></span></span>'
+		. '<span class="bang-set-meta"><span class="bang-set-ver">v' . esc_html( BANG_VERSION ) . '</span><span class="bang-set-oss">GPL-2.0 · <a href="' . esc_url( bang_out_url( 'https://github.com/naigoucn/bang' ) ) . '" target="_blank" rel="noopener noreferrer">github.com/naigoucn/bang</a></span></span>'
 		. '</span></div>'
-		. '<a class="bang-set-src" href="https://github.com/naigoucn/bang" target="_blank" rel="noopener noreferrer" aria-label="' . esc_attr__( '在 GitHub 查看开源仓库', 'bang' ) . '">'
+		. '<a class="bang-set-src" href="' . esc_url( bang_out_url( 'https://github.com/naigoucn/bang' ) ) . '" target="_blank" rel="noopener noreferrer" aria-label="' . esc_attr__( '在 GitHub 查看开源仓库', 'bang' ) . '">'
 		. '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.73.5.5 5.73.5 12c0 5.08 3.29 9.39 7.86 10.91.57.11.78-.25.78-.55 0-.27-.01-1.05-.02-2.06-3.19.69-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.69 0-1.26.45-2.29 1.18-3.1-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.84 1.18 3.1 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .3.21.67.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z"/></svg>'
 		. '<span>' . esc_html__( '开源仓库', 'bang' ) . '</span></a>'
 		. '</header>';
 	echo '<div class="bang-set-body">';
 	echo '<nav class="bang-set-nav" aria-label="' . esc_attr__( '设置分组', 'bang' ) . '">';
 	foreach ( $tabs as $slug => $tab ) {
-		$url     = add_query_arg( 'tab', $slug, $base );
+		$url     = add_query_arg( array( 'tab' => $slug, 'group' => 0 ), $base );
 		$is_open = ( $slug === $active );
 		echo '<div class="bang-set-nav-item' . ( $is_open ? ' is-open' : '' ) . '" data-bang-nav-tab="' . esc_attr( $slug ) . '">';
 		echo '<a href="' . esc_url( $url ) . '" class="bang-set-item' . ( $is_open ? ' is-active' : '' ) . '" data-bang-tab-link="' . esc_attr( $slug ) . '">'
@@ -1335,8 +1510,10 @@ function bang_render_settings_page() {
 		if ( ! empty( $tab_groups[ $slug ] ) ) {
 			echo '<div class="bang-set-subnav"' . ( $is_open ? '' : ' hidden' ) . '>';
 			foreach ( $tab_groups[ $slug ] as $gi => $g ) {
-				$gid = 'bang-g-' . $slug . '-' . $gi;
-				echo '<a href="' . esc_url( $url . '#' . $gid ) . '" class="bang-set-subitem" data-bang-tab-link="' . esc_attr( $slug ) . '" data-bang-group="' . esc_attr( $gid ) . '">' . esc_html( $g ) . '</a>';
+				$gid  = 'bang-g-' . $slug . '-' . $gi;
+				$gurl = add_query_arg( array( 'tab' => $slug, 'group' => $gi ), $base );
+				$cur  = ( $slug === $active && $gi === $group_i );
+				echo '<a href="' . esc_url( $gurl ) . '" class="bang-set-subitem' . ( $cur ? ' is-current' : '' ) . '" data-bang-tab-link="' . esc_attr( $slug ) . '" data-bang-group="' . esc_attr( $gid ) . '">' . esc_html( $g ) . '</a>';
 			}
 			echo '</div>';
 		}
@@ -1353,62 +1530,65 @@ function bang_render_settings_page() {
 	settings_fields( 'bang_settings_group' );
 	echo '<div class="bang-set-main">';
 	foreach ( $tabs as $slug => $tab ) {
-		echo '<section class="bang-set-panel" data-bang-tab="' . esc_attr( $slug ) . '"' . ( $slug === $active ? '' : ' hidden' ) . '>';
-		echo '<div class="bang-set-intro"><h2>' . esc_html( $tab['label'] ) . '</h2><p>' . esc_html( $tab['desc'] ) . '</p></div>';
-		$cur_group = '';
-		$gi        = -1;
+		echo '<section class="bang-set-panel" data-bang-tab="' . esc_attr( $slug ) . '" data-bang-label="' . esc_attr( $tab['label'] ) . '" data-bang-desc="' . esc_attr( $tab['desc'] ) . '"' . ( $slug === $active ? '' : ' hidden' ) . '>';
+		echo '<div class="bang-set-intro"><h2 data-bang-title>' . esc_html( $page_title ) . '</h2><p data-bang-subtitle><b>' . esc_html( $tab['label'] ) . '</b> · ' . esc_html( $tab['desc'] ) . '</p></div>';
+		/* 子菜单独立成页：字段按 group 分块，只显示当前分组；其余 hidden 但保留在 DOM 中随表单提交，避免 checkbox 被清零 */
+		$groups = array();
 		foreach ( $tab['fields'] as $field ) {
 			$g = isset( $field['group'] ) ? $field['group'] : '';
-			if ( $g && $g !== $cur_group ) {
-				$gi++;
-				$gid = 'bang-g-' . $slug . '-' . $gi;
-				echo '<h3 class="bang-f-group" id="' . esc_attr( $gid ) . '">' . esc_html( $g ) . '</h3>';
-				$cur_group = $g;
-			}
-			bang_render_field( $field, isset( $options[ $field['key'] ] ) ? $options[ $field['key'] ] : '' );
+			if ( ! isset( $groups[ $g ] ) ) { $groups[ $g ] = array(); }
+			$groups[ $g ][] = $field;
 		}
-		if ( 'ai' === $slug ) {
-			if ( function_exists( 'bang_ai_panel' ) ) {
-				echo bang_ai_panel(); // phpcs:ignore WordPress.Security.EscapeOutput
+		if ( $slug === $active && $group_i >= count( $groups ) ) { $group_i = 0; }
+		$gi = 0;
+		foreach ( $groups as $g => $gfields ) {
+			$gid     = 'bang-g-' . $slug . '-' . $gi;
+			$current = ( $slug === $active && $gi === $group_i );
+			echo '<div class="bang-set-group' . ( $current ? ' is-current' : '' ) . '" data-bang-group="' . esc_attr( $gid ) . '" id="' . esc_attr( $gid ) . '"' . ( $current ? '' : ' hidden' ) . '>';
+			/* 分组名已提升为页面主标题，字段区不再重复输出 h3；保留 id 供旧锚点兼容 */
+			foreach ( $gfields as $field ) {
+				bang_render_field( $field, isset( $options[ $field['key'] ] ) ? $options[ $field['key'] ] : '' );
 			}
-			if ( function_exists( 'bang_publisher_panel' ) ) {
-				echo bang_publisher_panel(); // phpcs:ignore WordPress.Security.EscapeOutput
+			/* 只读 / 操作面板按分组归位：原来堆在页面末尾，现在只出现在对应子菜单页 */
+			if ( 'safety' === $slug && __( '注册与审核', 'bang' ) === $g && function_exists( 'bang_moderation_panel' ) ) {
+				echo bang_moderation_panel(); // phpcs:ignore WordPress.Security.EscapeOutput
 			}
-			if ( function_exists( 'bang_seo_agent_panel' ) ) {
+			if ( 'safety' === $slug && __( '人机校验', 'bang' ) === $g && function_exists( 'bang_geetest_panel' ) ) {
+				echo bang_geetest_panel(); // phpcs:ignore WordPress.Security.EscapeOutput
+			}
+			if ( 'safety' === $slug && __( '阅读解锁', 'bang' ) === $g && function_exists( 'bang_unlock_panel' ) ) {
+				echo bang_unlock_panel(); // phpcs:ignore WordPress.Security.EscapeOutput
+			}
+			if ( 'seo' === $slug && __( 'AI Agent 优化接口', 'bang' ) === $g && function_exists( 'bang_seo_agent_panel' ) ) {
 				echo bang_seo_agent_panel(); // phpcs:ignore WordPress.Security.EscapeOutput
 			}
-		}
-		if ( 'advanced' === $slug ) {
-			echo bang_server_hints(); // phpcs:ignore WordPress.Security.EscapeOutput
-		}
-		if ( 'safety' === $slug && function_exists( 'bang_unlock_panel' ) ) {
-			echo bang_unlock_panel(); // phpcs:ignore WordPress.Security.EscapeOutput
-		}
-		/* 邮件订阅已独立为「Bang 设置 → 邮件订阅」子菜单，不再占设置页空间 */
-		/* 友链申请：只读待审列表 + 通过 / 忽略链接，同样不参与保存 */
-		if ( 'content' === $slug && function_exists( 'bang_link_applications_panel' ) ) {
-			bang_link_applications_panel();
-		}
-		/* 友情链接：只读入口，指向 WordPress 核心链接管理器 */
-		if ( 'content' === $slug && function_exists( 'bang_links_admin_panel' ) ) {
-			echo bang_links_admin_panel(); // phpcs:ignore WordPress.Security.EscapeOutput
-		}
-		/* 人机校验：只读接线说明，不参与保存 */
-		if ( 'safety' === $slug && function_exists( 'bang_geetest_panel' ) ) {
-			echo bang_geetest_panel(); // phpcs:ignore WordPress.Security.EscapeOutput
-		}
-		/* SMTP：只读接线说明 + 测试发送按钮，不参与保存 */
-		if ( 'mail' === $slug && function_exists( 'bang_smtp_panel' ) ) {
-			echo bang_smtp_panel(); // phpcs:ignore WordPress.Security.EscapeOutput
-		}
-		/* 词库：已识别的 inc/data 词库文件 + 命中统计，只读展示，不参与保存 */
-		if ( 'safety' === $slug && function_exists( 'bang_moderation_panel' ) ) {
-			echo bang_moderation_panel(); // phpcs:ignore WordPress.Security.EscapeOutput
+			if ( 'ai' === $slug && __( 'AI 摘要', 'bang' ) === $g && function_exists( 'bang_ai_panel' ) ) {
+				echo bang_ai_panel(); // phpcs:ignore WordPress.Security.EscapeOutput
+			}
+			if ( 'ai' === $slug && __( '发布器接口', 'bang' ) === $g && function_exists( 'bang_publisher_panel' ) ) {
+				echo bang_publisher_panel(); // phpcs:ignore WordPress.Security.EscapeOutput
+			}
+			if ( 'mail' === $slug && __( 'SMTP 配置', 'bang' ) === $g && function_exists( 'bang_smtp_panel' ) ) {
+				echo bang_smtp_panel(); // phpcs:ignore WordPress.Security.EscapeOutput
+			}
+			if ( 'advanced' === $slug && __( '性能优化', 'bang' ) === $g ) {
+				echo bang_server_hints(); // phpcs:ignore WordPress.Security.EscapeOutput
+			}
+			if ( 'content' === $slug && __( '文章展示', 'bang' ) === $g ) {
+				if ( function_exists( 'bang_link_applications_panel' ) ) {
+					bang_link_applications_panel();
+				}
+				if ( function_exists( 'bang_links_admin_panel' ) ) {
+					echo bang_links_admin_panel(); // phpcs:ignore WordPress.Security.EscapeOutput
+				}
+			}
+			echo '</div>';
+			$gi++;
 		}
 		echo '</section>';
 	}
 	/* 设置备份：与功能域并列，复用同一套 tab 切换；导入用 JS + admin-ajax，避免表单嵌套 */
-	echo '<section class="bang-set-panel" data-bang-tab="backup"' . ( 'backup' === $active ? '' : ' hidden' ) . '>';
+	echo '<section class="bang-set-panel" data-bang-tab="backup" data-bang-label="' . esc_attr__( '设置备份', 'bang' ) . '" data-bang-desc="' . esc_attr__( '一键导出全部设置为 JSON 文件，或从备份文件恢复。', 'bang' ) . '"' . ( 'backup' === $active ? '' : ' hidden' ) . '>';
 	echo '<div class="bang-set-intro"><h2>' . esc_html__( '设置备份', 'bang' ) . '</h2><p>' . esc_html__( '一键导出全部设置为 JSON 文件，或从备份文件恢复。', 'bang' ) . '</p></div>';
 	echo '<div class="bang-backup">';
 	echo '<h3 class="bang-f-group">' . esc_html__( '导出设置', 'bang' ) . '</h3>';
@@ -1466,26 +1646,27 @@ function bang_render_settings_page() {
 /* 主体：左侧导航 + 右侧内容 */
 .bang-set-body{display:flex;align-items:flex-start;gap:20px;margin-top:20px}
 .bang-set-nav{position:sticky;top:46px;flex:0 0 200px;display:flex;flex-direction:column;gap:4px;padding:10px;background:var(--bang-bg);border:1px solid var(--bang-line);border-radius:var(--bang-r)}
-.bang-set-item{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:var(--bang-r-sm);font-size:13px;font-weight:500;text-decoration:none;color:var(--bang-ink-2);transition:background-color var(--bang-ease),color var(--bang-ease)}
+.bang-set-item{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:var(--bang-r);font-size:13px;font-weight:500;text-decoration:none;color:var(--bang-ink-2);transition:background-color var(--bang-ease),color var(--bang-ease)}
 .bang-set-item svg{width:16px;height:16px;flex:none}
 .bang-set-item:hover{color:var(--bang-ink);background:var(--bang-soft)}
-.bang-set-item.is-active,.bang-set-item.is-active:hover{background:var(--bang-ink);color:var(--bang-bg)}
+.bang-set-item.is-active,.bang-set-item.is-active:hover{background:var(--bang-ink);color:var(--bang-bg);border-radius:var(--bang-r)}
 .bang-set-item:focus-visible{outline:2px solid var(--bang-ink);outline-offset:2px}
 /* 二级子菜单：一级项激活时展开，点子项直接滚到对应设置组 */
 .bang-set-nav-item{display:flex;flex-direction:column}
 .bang-set-subnav{display:flex;flex-direction:column;gap:4px;margin:6px 0 6px 22px;padding-left:10px;border-left:1px solid var(--bang-line)}
 .bang-set-subnav[hidden]{display:none}
-.bang-set-subitem{display:block;padding:8px 10px;border-radius:var(--bang-r-sm);font-size:12px;line-height:1.45;color:var(--bang-ink-3);text-decoration:none;box-shadow:none;transition:background-color var(--bang-ease),color var(--bang-ease)}
+.bang-set-subitem{display:block;padding:8px 10px;border-radius:var(--bang-r);font-size:12px;line-height:1.45;color:var(--bang-ink-3);text-decoration:none;box-shadow:none;transition:background-color var(--bang-ease),color var(--bang-ease)}
 .bang-set-subitem:focus,.bang-set-subitem:focus-visible{outline:none;box-shadow:none}
 .bang-set-subitem:focus-visible{background:var(--bang-soft);color:var(--bang-ink)}
 .bang-set-subitem:hover{color:var(--bang-ink);background:var(--bang-soft)}
-.bang-set-subitem.is-current,.bang-set-subitem.is-current:hover{background:var(--bang-ink);color:var(--bang-bg);font-weight:600}
-.bang-set-main{flex:1;min-width:0}
-.bang-set-panel{padding:22px 24px 26px;background:var(--bang-bg);border:1px solid var(--bang-line);border-radius:var(--bang-r);margin:0 0 20px}
+.bang-set-subitem.is-current,.bang-set-subitem.is-current:hover{background:var(--bang-ink);color:var(--bang-bg);border-radius:var(--bang-r);font-weight:600}
+.bang-set-main{flex:1;min-width:0;max-width:900px}
+.bang-set-panel{padding:22px 24px 26px;background:var(--bang-bg);border:1px solid var(--bang-line);border-radius:var(--bang-r);margin:0 0 20px;width:100%}
 .bang-set-panel[hidden]{display:none}
 .bang-set-intro{margin:0 0 18px;padding-bottom:16px;border-bottom:1px solid var(--bang-line)}
-.bang-set-intro h2{margin:0 0 6px;font-size:16px;font-weight:600;color:var(--bang-ink)}
+.bang-set-intro h2{margin:0 0 6px;font-size:22px;font-weight:700;letter-spacing:-.01em;color:var(--bang-ink)}
 .bang-set-intro p{margin:0;font-size:12px;line-height:1.6;color:var(--bang-ink-3)}
+.bang-set-intro p b{font-weight:600;color:var(--bang-ink-2)}
 /* 字段 */
 .bang-f{display:flex;flex-direction:column;gap:7px;margin:0 0 18px}
 .bang-f-row{flex-direction:row;align-items:flex-start;justify-content:space-between;gap:16px;max-width:760px}
@@ -1552,6 +1733,32 @@ textarea.bang-f-code{font-family:Consolas,Monaco,monospace;font-size:12px;direct
 .bang-f-link-row .bang-f-link-name::placeholder,.bang-f-link-row .bang-f-link-url::placeholder{color:var(--bang-ink-3)}
 .bang-f-link-add,.bang-f-links-add-group{align-self:flex-start;height:30px;padding:0 12px}
 @media(max-width:782px){.bang-f-link-row{flex-wrap:wrap}.bang-f-link-row .bang-f-link-name,.bang-f-link-row .bang-f-link-url{flex:1 1 100%}}
+/* 自选幻灯片：逐张卡片 + 拖拽排序，沿用同一套输入控件与次要按钮语言 */
+.bang-f-slides{display:flex;flex-direction:column;gap:12px;max-width:760px}
+.bang-f-slides-list{display:flex;flex-direction:column;gap:12px}
+.bang-f-slide{padding:14px;border:1px solid var(--bang-line);border-radius:var(--bang-r);background:var(--bang-bg);transition:border-color var(--bang-ease),opacity var(--bang-ease)}
+.bang-f-slide.is-dragging{opacity:.42}
+.bang-f-slide.is-over{border-color:var(--bang-ink)}
+.bang-f-slide-head{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.bang-f-slide-grip{flex:none;display:flex;align-items:center;color:var(--bang-ink-3);cursor:grab;touch-action:none}
+.bang-f-slide-grip:active{cursor:grabbing}
+.bang-f-slide-grip svg{display:block;width:18px;height:18px}
+.bang-f-slide-idx{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 5px;border:1px solid var(--bang-line);border-radius:var(--bang-r-sm);background:var(--bang-soft);font-size:11px;color:var(--bang-ink-2)}
+.bang-f-slide-type,.bang-f-slide-post{flex:1 1 160px;min-width:120px;max-width:none;padding:7px 10px;border:1px solid var(--bang-line);border-radius:var(--bang-r);background:var(--bang-bg);color:var(--bang-ink);font-size:12.5px;line-height:1.5;font-family:inherit}
+.bang-f-slide-type{flex:0 1 130px}
+.bang-f-slide-post[hidden]{display:none}
+.bang-f-slide-type:focus,.bang-f-slide-post:focus{box-shadow:none;outline:2px solid var(--bang-ink);outline-offset:1px;border-color:var(--bang-ink)}
+.bang-f-slide-del{margin-left:auto}
+.bang-f-slide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.bang-f-slide-grid label{display:flex;flex-direction:column;gap:5px;font-size:11.5px;font-weight:600;color:var(--bang-ink-2)}
+.bang-f-slide-grid .bang-f-slide-wide{grid-column:1/-1}
+.bang-f-slide-grid input{width:100%;max-width:none;padding:8px 10px;border:1px solid var(--bang-line);border-radius:var(--bang-r);background:var(--bang-bg);color:var(--bang-ink);font-size:12.5px;line-height:1.5;font-family:inherit}
+.bang-f-slide-grid input:focus{box-shadow:none;outline:2px solid var(--bang-ink);outline-offset:1px;border-color:var(--bang-ink)}
+.bang-f-slide-grid input::placeholder{color:var(--bang-ink-3)}
+.bang-f-slide-media-row{display:flex;align-items:center;gap:8px}
+.bang-f-slide-media-row .button{height:34px;padding:0 12px;font-size:12px}
+.bang-f-slides-empty{padding:14px;border:1px dashed var(--bang-line);border-radius:var(--bang-r);font-size:12px;color:var(--bang-ink-3);text-align:center}
+@media(max-width:782px){.bang-f-slide-grid{grid-template-columns:1fr}}
 /* 文章侧栏小工具：拖拽手柄排序 + 启用勾选 */
 .bang-f-widgets{display:flex;flex-direction:column;gap:10px;max-width:560px}
 .bang-f-widgets-list{display:flex;flex-direction:column;gap:8px}
@@ -1589,6 +1796,8 @@ textarea.bang-f-code{font-family:Consolas,Monaco,monospace;font-size:12px;direct
 .bang-set h3{margin:22px 0 8px;font-size:14px;font-weight:600;color:var(--bang-ink)}
 .bang-set-panel > h3{margin-top:26px;padding-top:20px;border-top:1px solid var(--bang-line)}
 .bang-set-panel > h3.bang-f-group:first-of-type{margin-top:0;padding-top:0;border-top:0}
+.bang-set-group[hidden]{display:none}
+.bang-set-group > h3.bang-f-group:first-child{margin-top:0;padding-top:0;border-top:0}
 .bang-set .bang-code{max-width:760px;overflow:auto;padding:14px 16px;margin:10px 0 0;border:1px solid var(--bang-line);border-radius:var(--bang-r);background:var(--bang-soft);font-family:Consolas,Monaco,monospace;font-size:12px;line-height:1.7;color:var(--bang-ink)}
 .bang-set .bang-subs{margin-top:26px;padding-top:20px;border-top:1px solid var(--bang-line)}
 .bang-set .bang-subs h3{margin:0 0 6px;padding:0;border:0}
@@ -1680,7 +1889,7 @@ textarea.bang-f-code{font-family:Consolas,Monaco,monospace;font-size:12px;direct
 }
 </style>
 <script>
-/* 一级 tab + 二级子菜单：切面板、展开归属子菜单、点子项滚到对应设置组 */
+/* 一级 tab + 二级子菜单：切面板、展开归属子菜单、每个子项独立成页（不再滚动堆叠） */
 (function(){
 	var links=document.querySelectorAll('.bang-set [data-bang-tab-link]');
 	var panels=document.querySelectorAll('.bang-set [data-bang-tab]');
@@ -1697,22 +1906,38 @@ textarea.bang-f-code{font-family:Consolas,Monaco,monospace;font-size:12px;direct
 	}
 	function activate(tab,clicked){
 		Array.prototype.forEach.call(panels,function(p){p.hidden=p.getAttribute('data-bang-tab')!==tab});
+		/* 子菜单独立成页：只显示被点击的分组，其余保留在 DOM 内随表单一起提交 */
+		var panel=document.querySelector('.bang-set [data-bang-tab="'+tab+'"]');
+		var gid=clicked?clicked.getAttribute('data-bang-group'):null;
+		if(panel){
+			var groups=panel.querySelectorAll('.bang-set-group');
+			/* 从一级菜单进入时显示该域第一个分组，避免整页空白 */
+			if(!gid&&groups.length){gid=groups[0].getAttribute('data-bang-group');}
+			Array.prototype.forEach.call(groups,function(g){g.hidden=g.getAttribute('data-bang-group')!==gid});
+			/* 主标题同步为当前子菜单名；副标题取该域 label + desc。服务端首屏已渲染，此处覆盖客户端切换 */
+			var titleEl=panel.querySelector('[data-bang-title]');
+			var subEl=panel.querySelector('[data-bang-subtitle]');
+			if(titleEl){
+				var activeSub=null;
+				Array.prototype.forEach.call(links,function(x){
+					if(!x.classList.contains('bang-set-item')&&x.getAttribute('data-bang-group')===gid){activeSub=x;}
+				});
+				if(activeSub){titleEl.textContent=activeSub.textContent.trim();}
+			}
+			if(subEl){
+				var label=panel.getAttribute('data-bang-label')||'';
+				var desc=panel.getAttribute('data-bang-desc')||'';
+				subEl.innerHTML='<b>'+label+'</b> · '+desc;
+			}
+		}
 		Array.prototype.forEach.call(links,function(x){
 			if(x.classList.contains('bang-set-item')){x.classList.toggle('is-active',x.getAttribute('data-bang-tab-link')===tab);}
-			else{x.classList.toggle('is-current',x===clicked);}
+			else{x.classList.toggle('is-current',gid?x.getAttribute('data-bang-group')===gid:x===clicked);}
 		});
 		Array.prototype.forEach.call(navItems,function(item){item.classList.toggle('is-open',item.getAttribute('data-bang-nav-tab')===tab)});
 		Array.prototype.forEach.call(subnavs,function(s){s.hidden=!s.parentNode.classList.contains('is-open')});
 		if(foot){foot.hidden=(tab==='backup');}
 		placeFoot();
-	}
-	function scrollToGroup(gid){
-		if(!gid){return;}
-		setTimeout(function(){
-			var el=document.getElementById(gid);
-			if(!el){return;}
-			window.scrollTo({top:el.getBoundingClientRect().top+window.pageYOffset-46,behavior:'smooth'});
-		},40);
 	}
 	Array.prototype.forEach.call(links,function(a){
 		a.addEventListener('click',function(e){
@@ -1720,15 +1945,14 @@ textarea.bang-f-code{font-family:Consolas,Monaco,monospace;font-size:12px;direct
 			var t=a.getAttribute('data-bang-tab-link');
 			activate(t,a);
 			if(window.history&&history.replaceState){history.replaceState(null,'',a.href)}
-			scrollToGroup(a.getAttribute('data-bang-group'));
 		});
 	});
-	/* 带 #bang-g-* 进来的链接：先切到对应 tab 再滚过去 */
+	/* 兼容旧 #bang-g-* 链接：切到对应功能域与分组，并改写为独立 ?tab=&group= 地址 */
 	var hash=window.location.hash.replace(/^#/,'');
 	if(hash.indexOf('bang-g-')===0){
 		var target=null;
 		Array.prototype.forEach.call(links,function(a){if(a.getAttribute('data-bang-group')===hash){target=a;}});
-		if(target){activate(target.getAttribute('data-bang-tab-link'),target);scrollToGroup(hash);}
+		if(target){activate(target.getAttribute('data-bang-tab-link'),target);if(window.history&&history.replaceState){history.replaceState(null,'',target.href)}}
 	}
 	/* 悬浮保存条：初始定位 + 窗口缩放 / 后台菜单折叠后重新对齐内容区 */
 	placeFoot();
@@ -1917,6 +2141,142 @@ textarea.bang-f-code{font-family:Consolas,Monaco,monospace;font-size:12px;direct
 			if(dragging){dragging.classList.remove('is-dragging');dragging=null;sync();}
 		});
 		list.addEventListener('change',sync);
+		var form=data.form||data.closest('form');
+		if(form){form.addEventListener('submit',sync);}
+	});
+})();
+/* 自选幻灯片：文章 / 自定义两种数据源，拖拽排序，JSON 序列化回隐藏 textarea */
+(function(){
+	var roots=document.querySelectorAll('[data-bang-slides]');
+	if(!roots.length){return;}
+	function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+	function gripSvg(){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01"/></svg>';}
+	function emptyHtml(){return '<div class="bang-f-slides-empty">还没有幻灯片，点下方「添加幻灯片」开始。</div>';}
+	Array.prototype.forEach.call(roots,function(root){
+		var data=root.querySelector('.bang-f-slides-data');
+		var holder=root.querySelector('[data-bang-slides-list]');
+		var add=root.querySelector('[data-bang-slides-add]');
+		if(!data||!holder){return;}
+		var postMap={};
+		try{
+			var pm=JSON.parse(root.getAttribute('data-bang-slide-posts')||'[]');
+			if(Array.isArray(pm)){pm.forEach(function(p){postMap[p.id]=p;});}
+		}catch(e){}
+		var frame=null,activeImg=null;
+		function renumber(){Array.prototype.forEach.call(holder.querySelectorAll('.bang-f-slide'),function(r,i){r.querySelector('.bang-f-slide-idx').textContent=String(i+1);});}
+		function toggleType(row){
+			var t=row.querySelector('[data-bang-slide-type]');
+			var p=row.querySelector('[data-bang-slide-post]');
+			if(t&&p){p.hidden=(t.value!=='post');}
+		}
+		function buildRow(item){
+			item=item||{};
+			var type=(item.type==='custom')?'custom':'post';
+			var options='<option value="0">— 选择文章 —</option>';
+			Object.keys(postMap).forEach(function(id){options+='<option value="'+id+'">'+esc(postMap[id].title)+'</option>';});
+			var row=document.createElement('div');
+			row.className='bang-f-slide';
+			row.innerHTML='<div class="bang-f-slide-head">'
+				+'<span class="bang-f-slide-grip" draggable="true" aria-label="拖动排序">'+gripSvg()+'</span>'
+				+'<span class="bang-f-slide-idx">1</span>'
+				+'<select class="bang-f-slide-type" data-bang-slide-type><option value="post">自选文章</option><option value="custom">自定义</option></select>'
+				+'<select class="bang-f-slide-post" data-bang-slide-post>'+options+'</select>'
+				+'<button type="button" class="bang-f-link-del bang-f-slide-del" data-bang-slide-del title="删除这张">×</button>'
+				+'</div>'
+				+'<div class="bang-f-slide-grid">'
+				+'<label class="bang-f-slide-wide">图片（留空用文章封面）<span class="bang-f-slide-media-row"><input type="url" data-bang-slide-image placeholder="https://..." value="'+esc(item.image)+'"><button type="button" class="button" data-bang-slide-pick>选择图片</button></span></label>'
+				+'<label>标题（留空用文章标题）<input type="text" data-bang-slide-title placeholder="幻灯片标题" value="'+esc(item.title)+'"></label>'
+				+'<label>描述（留空用文章摘要）<input type="text" data-bang-slide-desc placeholder="一行简介" value="'+esc(item.desc)+'"></label>'
+				+'<label class="bang-f-slide-wide">链接（留空用文章链接）<input type="url" data-bang-slide-link placeholder="/about/ 或 https://" value="'+esc(item.link)+'"></label>'
+				+'</div>';
+			row.querySelector('[data-bang-slide-type]').value=type;
+			row.querySelector('[data-bang-slide-post]').value=(item.post_id?String(item.post_id):'0');
+			toggleType(row);
+			return row;
+		}
+		function sync(){
+			var out=[];
+			Array.prototype.forEach.call(holder.querySelectorAll('.bang-f-slide'),function(r){
+				var type=r.querySelector('[data-bang-slide-type]').value;
+				var postId=parseInt(r.querySelector('[data-bang-slide-post]').value,10)||0;
+				var g=function(sel){var e=r.querySelector(sel);return e?e.value.replace(/^\s+|\s+$/g,''):'';};
+				out.push({type:type,post_id:(type==='post'?postId:0),image:g('[data-bang-slide-image]'),title:g('[data-bang-slide-title]'),desc:g('[data-bang-slide-desc]'),link:g('[data-bang-slide-link]')});
+			});
+			data.value=out.length?JSON.stringify(out):'';
+		}
+		var initial=[];
+		try{initial=JSON.parse(data.value||'[]');}catch(e){}
+		if(!Array.isArray(initial)){initial=[];}
+		initial.forEach(function(it){holder.appendChild(buildRow(it));});
+		renumber();
+		if(!initial.length){holder.innerHTML=emptyHtml();}
+		add.addEventListener('click',function(){
+			var empty=holder.querySelector('.bang-f-slides-empty');if(empty){empty.parentNode.removeChild(empty);}
+			holder.appendChild(buildRow({type:'post',post_id:0,image:'',title:'',desc:'',link:''}));
+			renumber();sync();
+		});
+		holder.addEventListener('change',function(e){
+			var t=e.target.closest?e.target.closest('[data-bang-slide-type]'):null;
+			if(t){toggleType(t.closest('.bang-f-slide'));sync();return;}
+			var p=e.target.closest?e.target.closest('[data-bang-slide-post]'):null;
+			if(p){
+				var row=p.closest('.bang-f-slide');
+				var post=postMap[p.value];
+				if(post&&row){
+					var fill=function(sel,val){var el=row.querySelector(sel);if(el&&!el.value.trim()){el.value=val||'';}};
+					fill('[data-bang-slide-image]',post.image);
+					fill('[data-bang-slide-title]',post.title);
+					fill('[data-bang-slide-desc]',post.excerpt);
+					fill('[data-bang-slide-link]',post.url);
+				}
+				sync();return;
+			}
+			sync();
+		});
+		holder.addEventListener('click',function(e){
+			var pick=e.target.closest?e.target.closest('[data-bang-slide-pick]'):null;
+			if(pick){
+				var input=pick.parentNode.querySelector('[data-bang-slide-image]');
+				if(!input||!window.wp||!wp.media){return;}
+				activeImg=input;
+				if(!frame){
+					frame=wp.media({title:'选择封面图片',button:{text:'使用这张图片'},multiple:false,library:{type:'image'}});
+					frame.on('select',function(){
+						if(!activeImg){return;}
+						var att=frame.state().get('selection').first().toJSON();
+						activeImg.value=att.url||'';
+						sync();
+					});
+				}
+				frame.open();return;
+			}
+			var del=e.target.closest?e.target.closest('[data-bang-slide-del]'):null;
+			if(del){
+				var row=del.closest('.bang-f-slide');
+				if(row&&row.parentNode){row.parentNode.removeChild(row);}
+				if(!holder.querySelector('.bang-f-slide')){holder.innerHTML=emptyHtml();}
+				renumber();sync();return;
+			}
+		});
+		var dragging=null;
+		holder.addEventListener('dragstart',function(e){
+			var grip=e.target.closest?e.target.closest('[draggable="true"]'):null;
+			if(!grip){return;}
+			dragging=grip.closest('.bang-f-slide');
+			if(!dragging){return;}
+			dragging.classList.add('is-dragging');
+			if(e.dataTransfer){e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','');}
+		});
+		holder.addEventListener('dragover',function(e){
+			if(!dragging){return;}
+			e.preventDefault();
+			var row=e.target.closest?e.target.closest('.bang-f-slide'):null;
+			if(!row||row===dragging){return;}
+			var box=row.getBoundingClientRect();
+			if((e.clientY-box.top)<box.height/2){holder.insertBefore(dragging,row);}else{holder.insertBefore(dragging,row.nextSibling);}
+		});
+		holder.addEventListener('drop',function(e){if(dragging){e.preventDefault();}});
+		holder.addEventListener('dragend',function(){if(dragging){dragging.classList.remove('is-dragging');dragging=null;renumber();sync();}});
 		var form=data.form||data.closest('form');
 		if(form){form.addEventListener('submit',sync);}
 	});

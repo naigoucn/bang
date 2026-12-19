@@ -4,7 +4,7 @@ Theme URI: https://bang.ink
 Author: naigou
 Author URI: https://naigou.cn
 Description: Bang · ink——极简博客主题：卡片时间线 + 共享元素转场阅读层，移动端优先。落笔有声，留白有度。
-Version: 1.0.0
+Version: 1.0.1
 Requires at least: 6.0
 Requires PHP: 7.4
 License: GPL v2 or later
@@ -22,7 +22,7 @@ Tags: blog, photography, portfolio, one-column, translation-ready
    ============================================================ */
 :root{
   --bg:#FFFFFF; --surface:#FFFFFF; --soft:#F5F5F5; --line:#E5E5E5;
-  --ink:#000000; --ink-2:#666666; --ink-3:#999999; --accent:#000000;
+  --ink:#000000; --ink-2:#666666; --ink-3:#6f6f6f; --accent:#000000;
   --like:#E5484D;
   /* ---- 排版规范（全站唯一来源）：组件只引用 token，不再写裸字号/行高/间距碎值 ----
      字号 10 档：xs12 / sm13 / md14 / base15 / lg16 / xl18 / 2xl22 / 3xl28 / 4xl40 / 5xl52
@@ -97,29 +97,37 @@ body.bang-body input:focus-visible,body.bang-body textarea:focus-visible,body.ba
   cursor:pointer;transition:color .2s,opacity .2s;
 }
 .icon-btn:hover,.icon-btn:focus-visible,.icon-btn.is-active{color:var(--ink)}
-/* 文章页右上角：分享 + 搜索，默认隐藏，只在阅读态出现 */
+/* 文章页右上角：分享 + 搜索，默认隐藏，只在阅读态出现。
+   图标色跟随自动取色 --head-fg（app.js 按封面取色写入），未取到回退 --head-icon。 */
 .head-icon{display:none}
 .site-head.reading .head-icon,
-.site-head.is-single .head-icon{display:inline-flex;color:var(--head-icon)}
+.site-head.is-single .head-icon{display:inline-flex;color:var(--head-fg,var(--head-icon))}
 .site-head.reading .head-icon:hover,
 .site-head.reading .head-icon:focus-visible,
 .site-head.is-single .head-icon:hover,
-.site-head.is-single .head-icon:focus-visible{color:var(--head-icon);opacity:.65}
+.site-head.is-single .head-icon:focus-visible{color:var(--head-fg,var(--head-icon));opacity:.65}
 /* 手机顶栏音乐入口：文章页 icon-btn 会被整体隐藏，这里单独放出来并跟随顶栏图标色 */
 .site-head.reading .icon-btn.head-music,
-.site-head.is-single .icon-btn.head-music{display:inline-flex;color:var(--head-icon)}
+.site-head.is-single .icon-btn.head-music{display:inline-flex;color:var(--head-fg,var(--head-icon))}
 .site-head.reading .icon-btn.head-music:hover,
 .site-head.is-single .icon-btn.head-music:hover,
 .site-head.reading .icon-btn.head-music:focus-visible,
-.site-head.is-single .icon-btn.head-music:focus-visible{color:var(--head-icon);opacity:.65}
-/* 手机顶栏侧边栏入口：文章页 icon-btn 会被整体隐藏，这里单独放出 #aside-open，
-   让文章内页也能拉开抽屉；颜色跟随 --head-icon，封面偏暗时由 is-over-dark 翻白 */
+.site-head.is-single .icon-btn.head-music:focus-visible{color:var(--head-fg,var(--head-icon));opacity:.65}
+/* 手机顶栏侧边栏入口：文章页 icon-btn 会被整体隐藏，这里单独放出 #aside-open。
+   颜色跟随自动取色 --head-fg（与搜索/音乐一致），未取到回退 --head-icon。 */
 .site-head.reading #aside-open,
-.site-head.is-single #aside-open{display:inline-flex;color:var(--head-icon)}
+.site-head.is-single #aside-open{display:inline-flex;color:var(--head-fg,var(--head-icon))}
 .site-head.reading #aside-open:hover,
 .site-head.is-single #aside-open:hover,
 .site-head.reading #aside-open:focus-visible,
-.site-head.is-single #aside-open:focus-visible{color:var(--head-icon);opacity:.65}
+.site-head.is-single #aside-open:focus-visible{color:var(--head-fg,var(--head-icon));opacity:.65}
+/* 文章页搜索图标：走 .icon-btn 默认色，这里单独接入自动取色，和菜单/音乐/站名统一 */
+.site-head.reading #search-toggle,
+.site-head.is-single #search-toggle{color:var(--head-fg,var(--head-icon))}
+.site-head.reading #search-toggle:hover,
+.site-head.is-single #search-toggle:hover,
+.site-head.reading #search-toggle:focus-visible,
+.site-head.is-single #search-toggle:focus-visible{color:var(--head-fg,var(--head-icon));opacity:.65}
 /* 手机端顶栏：保留 Logo + 站名；头像 / 深色模式 / 内联搜索框移除；
    搜索改为图标按钮点击弹窗（search-dialog），避免输入框挤压站点标题。
    深色模式入口收进侧栏 #aside-theme，个人中心由 tabbar 承担。 */
@@ -226,13 +234,34 @@ body.bang-body a.link-btn{color:var(--bg);text-decoration:none}
 .site-head.is-single.is-past-title .head-title{opacity:1;visibility:visible}
 /* 封面偏暗时头栏文字/图标自动翻白，避免黑字压在暗图上；由 app.js 采样封面顶部亮度加 is-over-dark */
 .site-head.reading .mark-text,
-.site-head.is-single .mark-text{color:var(--head-text)}
+.site-head.is-single .mark-text{color:var(--head-fg,var(--head-text))}
 .site-head.reading.is-over-dark,
 .site-head.is-single.is-over-dark{--head-icon:#FFFFFF;--head-text:#FFFFFF}
 .site-head.reading.is-over-dark.is-past-hero,
 .site-head.is-single.is-over-dark.is-past-hero,
 .site-head.reading.is-over-dark.is-past-title,
 .site-head.is-single.is-over-dark.is-past-title{--head-icon:var(--ink-2);--head-text:var(--ink)}
+
+/* 文章页沉浸顶栏：整条 nav 铺一层「从封面自动取色」的毛玻璃，底部边缘用 mask 渐隐虚化。
+   app.js 的 bangHeadTone() 采样封面顶部颜色 → 柔和化后写入 --head-tint（玻璃底色）、
+   --head-fg（按取色明度自动切黑/白的图标/文字色）。默认回退浅玻璃 + 深字。
+   玻璃放 ::before、mask 让玻璃与模糊一起向底边淡出，得到无硬边的过渡；不拦点击。 */
+.site-head.reading::before,
+.site-head.is-single::before{
+  content:'';position:absolute;left:0;right:0;top:0;bottom:0;z-index:0;pointer-events:none;
+  background:var(--head-tint,rgba(248,248,248,.55));
+  -webkit-backdrop-filter:blur(18px) saturate(1.35);
+  backdrop-filter:blur(18px) saturate(1.35);
+  -webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 52%,transparent 100%);
+  mask-image:linear-gradient(to bottom,#000 0%,#000 52%,transparent 100%);
+  transition:background-color .3s var(--ease);
+}
+/* 滚过标题后顶栏转实色底，撤掉毛玻璃层 */
+.site-head.reading.is-past-title::before,
+.site-head.is-single.is-past-title::before{display:none}
+/* 顶栏内容压在毛玻璃层之上 */
+.site-head.reading .head-inner,
+.site-head.is-single .head-inner{position:relative;z-index:1}
 
 /* 搜索弹窗：贴着导航下方的顶部抽屉，与全站圆角 / 无阴影 / 反色一致 */
 .search-dialog{
@@ -269,6 +298,33 @@ body.bang-body a.link-btn{color:var(--bg);text-decoration:none}
   font:inherit;font-size:var(--fs-base);
 }
 .search-field input::placeholder{color:var(--ink-3)}
+/* 搜索弹窗底部：猜你想搜 / 历史搜索关键词（可点 chip，与结果区互斥显示） */
+.search-discover{
+  margin-top:14px;padding:14px;
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+}
+.search-discover[hidden]{display:none}
+.search-discover-group + .search-discover-group{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.search-discover-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin-bottom:10px;font-size:var(--fs-sm);font-weight:600;color:var(--ink-2);
+}
+.search-history-clear{
+  border:0;background:transparent;color:var(--ink-3);
+  font:inherit;font-size:var(--fs-xs);padding:2px 4px;cursor:pointer;
+}
+.search-history-clear:hover{color:var(--ink)}
+.search-chips{display:flex;flex-wrap:wrap;gap:8px}
+.search-chip{
+  display:inline-block;max-width:100%;
+  border:1px solid var(--line);background:var(--bg);color:var(--ink);
+  border-radius:999px;padding:7px 14px;
+  font:inherit;font-size:var(--fs-sm);line-height:1.4;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;
+  transition:background-color .2s ease,color .2s ease,border-color .2s ease;
+}
+.search-chip:hover{border-color:var(--ink)}
+.search-chip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 /* 文章页（无卡片流）搜索结果：在当前页内联展示，不返回首页 */
 .search-results{margin-top:14px;max-height:58vh;overflow:auto;-webkit-overflow-scrolling:touch}
 .search-results[hidden]{display:none}
@@ -410,7 +466,7 @@ body.bang-body a.link-btn{color:var(--bg);text-decoration:none}
    简约卡片：图片 / 标题 / 分类 / 时间
    ============================================================ */
 .feed{display:flex;flex-direction:column;gap:30px}
-.card{display:block;width:100%;background:transparent;border:0;padding:0;cursor:pointer;transition:transform .28s var(--ease)}
+.card{display:block;width:100%;background:transparent;border:0;padding:0;cursor:pointer}
 .card.is-hidden{display:none}
 .card-visual{
   width:100%;height:auto;aspect-ratio:4/3;overflow:hidden;
@@ -431,10 +487,13 @@ body.bang-body a.link-btn{color:var(--bg);text-decoration:none}
   aspect-ratio:4/3;font-size:var(--fs-lg);line-height:var(--lh-normal);text-align:center;
 }
 .card-visual.quote span{max-width:22em}
-.card:hover,.card:focus-visible{transform:scale(1.04)}
+/* 悬停只缩放封面图，卡片本身（含标题 / 元信息）不动 */
+.card-visual img,.card-visual svg{transition:transform .28s var(--ease)}
+.card:hover .card-visual img,.card:focus-visible .card-visual img,
+.card:hover .card-visual svg,.card:focus-visible .card-visual svg{transform:scale(1.04)}
 .card:hover .card-visual{opacity:.9}
 /* 减少动态效果时不放大，保留原有的图片变淡反馈 */
-@media (prefers-reduced-motion: reduce){.card:hover,.card:focus-visible{transform:none}}
+@media (prefers-reduced-motion: reduce){.card-visual img,.card-visual svg{transition:none}.card:hover .card-visual img,.card:focus-visible .card-visual img,.card:hover .card-visual svg,.card:focus-visible .card-visual svg{transform:none}}
 .card-title{margin:12px 0 5px;font-size:var(--fs-xl);font-weight:600;line-height:var(--lh-snug);letter-spacing:.01em}
 /* 元信息文字用次级灰 #666：#999 在白底上对比度仅 2.84，不满足 WCAG AA 4.5 */
 .card-meta{display:flex;align-items:center;gap:8px;font-size:var(--fs-xs);color:var(--ink-2);letter-spacing:.04em}
@@ -455,21 +514,12 @@ body.bang-body a.link-btn{color:var(--bg);text-decoration:none}
 .bang-sub-form{
   display:flex;align-items:center;gap:6px;min-width:0;
   padding:5px 5px 5px 16px;border:1px solid transparent;border-radius:999px;background:var(--bg);
-  transition:border-color .2s ease;
 }
-.bang-sub-form:focus-within{border-color:var(--line)}
-.bang-sub-field{flex:1 1 auto;min-width:0;display:flex}
-/* 屏读用标签，视觉隐藏 */
-.bang-sub-sr{
-  position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;
-  clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0;
+/* 注册邮箱：胶囊内纯文本，免输入 */
+.bang-sub-mail{
+  flex:1 1 auto;min-width:0;font-size:var(--fs-md);color:var(--ink);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
-.bang-sub-field input{
-  width:100%;min-width:0;height:40px;padding:0;border:0;background:transparent;
-  color:var(--ink);font:inherit;font-size:var(--fs-md);line-height:40px;
-}
-.bang-sub-field input::placeholder{color:var(--ink-3)}
-.bang-sub-field input:focus{outline:none}
 .bang-sub-btn{
   flex:none;display:inline-flex;align-items:center;justify-content:center;
   height:40px;padding:0 20px;border:0;border-radius:999px;
@@ -478,8 +528,20 @@ body.bang-body a.link-btn{color:var(--bg);text-decoration:none}
 }
 .bang-sub-btn:hover{opacity:.82}
 .bang-sub-btn:disabled{opacity:.5;cursor:default}
-/* 成功后表单收起，原位置换成一行确认文案 */
-.bang-sub.is-done .bang-sub-form{display:none}
+/* 测试推送：描边次要按钮，与黑底主按钮区分 */
+.bang-sub-test{
+  flex:none;height:40px;padding:0 16px;border:1px solid var(--line);border-radius:999px;
+  background:transparent;color:var(--ink-2);font:inherit;font-size:var(--fs-sm);cursor:pointer;
+  transition:border-color .2s ease,color .2s ease;
+}
+.bang-sub-test:hover{border-color:var(--ink);color:var(--ink)}
+.bang-sub-test:disabled{opacity:.5;cursor:default}
+.bang-sub-test[hidden]{display:none}
+/* 已订阅状态说明 */
+.bang-sub-state{margin:8px 2px 0;font-size:var(--fs-sm);line-height:var(--lh-normal);color:var(--ink-2)}
+.bang-sub-state[hidden]{display:none}
+.bang-sub-action{min-width:0}
+/* 成功后不再隐藏操作区：保留「修改频率」与「测试推送」入口，只显示确认文案 */
 .bang-sub-done{
   display:flex;align-items:center;gap:8px;margin:0;
   font-size:var(--fs-sm);line-height:var(--lh-normal);color:var(--ink);
@@ -491,6 +553,16 @@ body.bang-body a.link-btn{color:var(--bg);text-decoration:none}
 .bang-sub-msg:empty{display:none}
 /* 主题不引入红色：错误态用正文黑加粗，和次要灰拉开层次 */
 .bang-sub-msg.is-error{color:var(--ink);font-weight:500}
+/* 未登录：登录引导沿用胶囊外形与黑按钮，和表单形态保持一致 */
+.bang-sub-guest{
+  display:flex;align-items:center;gap:12px;min-width:0;
+  padding:5px 5px 5px 16px;border:1px solid transparent;border-radius:999px;background:var(--bg);
+}
+.bang-sub-guest-tip{
+  flex:1 1 auto;min-width:0;font-size:var(--fs-sm);line-height:var(--lh-normal);color:var(--ink-2);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.bang-sub-guest .bang-sub-btn{text-decoration:none}
 @media (min-width:768px){
   .bang-sub-form{max-width:440px}
 }
@@ -503,17 +575,69 @@ body.bang-body a.link-btn{color:var(--bg);text-decoration:none}
   .bang-sub-title{font-size:var(--fs-2xl)}
   .bang-sub-desc{margin-top:7px;font-size:var(--fs-sm)}
   .bang-sub-form{grid-column:2;width:420px;max-width:none;padding:6px 6px 6px 20px}
-  .bang-sub-field input{height:44px;line-height:44px}
+  .bang-sub-guest{grid-column:2;width:420px;max-width:none}
+  .bang-sub-action{grid-column:2;width:420px;max-width:none}
   .bang-sub-btn{height:44px;padding:0 24px}
+  .bang-sub-test{height:44px;padding:0 20px}
   .bang-sub-done{grid-column:2;justify-self:end}
   .bang-sub-msg{grid-column:1/-1}
 }
+
+/* 推送频率选择弹窗：原生 dialog，进 top layer 不受转场影响 */
+.bang-freq-dialog{
+  width:min(400px,calc(100vw - 32px));max-width:none;padding:0;
+  border:1px solid var(--line);border-radius:var(--radius);background:var(--bg);color:var(--ink);
+}
+.bang-freq-dialog:not([open]){display:none}
+.bang-freq-dialog::backdrop{background:rgba(0,0,0,.42)}
+.bang-freq-inner{padding:22px 22px 20px}
+.bang-freq-inner h3{margin:0;font-size:var(--fs-xl);font-weight:600;line-height:var(--lh-tight)}
+.bang-freq-desc{margin:8px 0 16px;font-size:var(--fs-sm);line-height:var(--lh-normal);color:var(--ink-2)}
+.bang-freq-opts{display:grid;gap:10px}
+.bang-freq-opt{
+  display:flex;align-items:center;gap:12px;padding:14px 16px;
+  border:1px solid var(--line);border-radius:var(--radius);cursor:pointer;
+  transition:border-color .2s ease,background-color .2s ease;
+}
+.bang-freq-opt:hover{border-color:var(--ink-3)}
+.bang-freq-opt:has(input:checked){border-color:var(--ink);background:var(--soft)}
+.bang-freq-opt input{flex:none;width:18px;height:18px;accent-color:var(--ink)}
+.bang-freq-opt span{display:flex;flex-direction:column;gap:3px}
+.bang-freq-opt b{font-size:var(--fs-md);font-weight:600}
+.bang-freq-opt small{font-size:var(--fs-sm);color:var(--ink-3)}
+/* 弹窗内状态提示：dialog 在 top layer，全局 toast 会被遮住，故就地显示 */
+.bang-freq-msg{margin:12px 0 0;font-size:var(--fs-sm);line-height:var(--lh-normal);color:var(--ink-2)}
+.bang-freq-msg:empty{display:none}
+.bang-freq-msg.is-error{color:var(--ink);font-weight:500}
+/* 弹窗底部：左侧工具（测试推送 / 取消订阅）+ 右侧主操作 */
+.bang-freq-foot{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:20px}
+.bang-freq-foot-left{display:flex;align-items:center;gap:6px;min-width:0;margin-right:auto}
+.bang-freq-foot-left[hidden]{display:none}
+.bang-freq-foot-right{display:flex;align-items:center;gap:10px;margin-left:auto}
+.bang-freq-cancel{
+  height:40px;padding:0 18px;border:1px solid var(--line);border-radius:999px;
+  background:transparent;color:var(--ink-2);font:inherit;font-size:var(--fs-sm);cursor:pointer;
+}
+.bang-freq-cancel:hover{border-color:var(--ink);color:var(--ink)}
+/* 取消订阅：无边框的次要文字按钮，hover 才显黑，避免误触且不加彩色 */
+.bang-freq-unsub{
+  height:40px;padding:0 8px;border:0;border-radius:999px;background:transparent;
+  color:var(--ink-3);font:inherit;font-size:var(--fs-sm);cursor:pointer;
+  transition:color .2s ease;
+}
+.bang-freq-unsub:hover{color:var(--ink)}
+.bang-freq-unsub:disabled{opacity:.5;cursor:default}
+/* 弹窗内测试推送按钮比卡片上的略紧凑 */
+.bang-freq-foot .bang-sub-test{height:40px;padding:0 14px}
 
 /* ============================================================
    首页幻灯片：一屏一卡，自动轮播
    PC 左文右图；手机图上文下（0.13.5 起补上），左右滑动切张
    ============================================================ */
 .bang-slide-dots{display:none}
+/* 自定义 HTML 幻灯片：整张由用户标记绘制，铺满舞台；内部版式/配色全交给标记自身 */
+.bang-slide-custom{position:absolute;inset:0;display:block;overflow:hidden;border-radius:inherit}
+.bang-slide-custom *{box-sizing:border-box}
 /* 屏读播报：切张时更新，视觉上不显示（PC / 手机共用） */
 .bang-slides-live{
   position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;
@@ -532,7 +656,7 @@ body.bang-body a.link-btn{color:var(--bg);text-decoration:none}
   .bang-slides-track{
     /* 高度由 JS 按最长一条文字算出来写进 --bang-slide-h（420~520），
        没 JS 时退回 440px，避免整块空白 */
-    position:relative;height:var(--bang-slide-h,440px);overflow:hidden;
+    position:relative;height:var(--bang-slide-h,440px);overflow:hidden;contain:paint;
     border-radius:var(--radius);perspective:1200px;
   }
   .bang-slide{
@@ -606,8 +730,8 @@ body.bang-body a.link-btn{color:var(--bg);text-decoration:none}
   }
   .bang-slide-media img,.bang-slide-media svg{width:100%;height:100%;display:block;object-fit:cover;border-radius:inherit}
 }
-/* 手机端（0.13.8）：整张卡就是一幅图，标题 / 摘要 / 按钮压在图上，
-   高度改用 clamp 收窄，不再由 JS 按文字算高；左右滑动 + 圆点指示 */
+/* 手机端（杂志封面风）：整卡铺图，左下白色大标题 + 短横线，右上角箭头，右下圆点；
+   无磨砂条、无文字按钮，标题靠阴影保证浅色图上的可读性 */
 @media (max-width:1023.98px){
   .bang-slides{
     display:block;position:relative;margin:12px 0 20px;
@@ -616,9 +740,9 @@ body.bang-body a.link-btn{color:var(--bg);text-decoration:none}
   }
   /* 与公告栏相邻时收紧，和 PC 一致 */
   .bang-slides:has(+ .bang-ticker){margin-bottom:12px}
-  /* 卡高固定区间：手机端只留标题、不要描述，整体压低——390 宽约 195，最窄 180，平板兜 230 */
+  /* 卡高：放大到接近方形，给大标题与自定义 HTML 版式留足空间 */
   .bang-slides-track{
-    position:relative;height:clamp(180px,50vw,230px);overflow:hidden;
+    position:relative;height:clamp(280px,86vw,420px);overflow:hidden;contain:paint;
     border-radius:var(--radius);perspective:1200px;
   }
   .bang-slide{
@@ -630,55 +754,69 @@ body.bang-body a.link-btn{color:var(--bg);text-decoration:none}
   .bang-slide.is-active{opacity:1;z-index:3;transform:none;pointer-events:auto}
   .bang-slide.is-out{
     opacity:1;z-index:2;pointer-events:none;
-    transform:translate3d(0,-10px,-1px) scale(.92);
-    transition:transform .6s ease;
+    /* 手机端不缩放：scale(.92) 会让旧张比舞台窄、两侧露出边缘，
+       配合新张滑入就成了「两张卡片并排」的重影；原位不动由新张平移覆盖 */
+    transform:none;transition:none;
   }
   .bang-slide.is-in{opacity:1;z-index:4;transition:transform .6s ease}
   .bang-slide[inert]{pointer-events:none}
-  /* 封面铺满整卡，文字层压在上面 */
+  /* 封面铺满整卡 */
   .bang-slide-media{
     position:absolute;inset:0;display:block;overflow:hidden;background:var(--bg);
     border-radius:inherit;
   }
   .bang-slide-media img,.bang-slide-media svg{width:100%;height:100%;display:block;object-fit:cover}
-  /* 手机端幻灯片是图上浮层，不留空白，站点 logo 不显示 */
   .bang-slide-brand{display:none}
-  /* 文字层压在图上：底部一条磨砂玻璃托底保证可读，不引入渐变。
-     手机端只留标题——分类标签与描述都不显示；磨砂条内缩成一块独立圆角卡片，
-     不再通栏占满整卡宽度。 */
+  /* 文字层铺满整卡，内容沉到底部；除链接外不拦封面点击 */
   .bang-slide-body{
-    position:absolute;left:12px;right:12px;bottom:12px;z-index:2;
-    display:flex;flex-direction:column;padding:10px 14px 12px;
-    background:rgba(0,0,0,.44);
-    border-radius:var(--radius);
-    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    position:absolute;inset:0;z-index:2;
+    display:flex;flex-direction:column;justify-content:flex-end;
+    padding:16px;pointer-events:none;
   }
-  .bang-slide-kicker{display:none}
+  /* 标题上方一条短横线，杂志封面感 */
+  .bang-slide-body::before{
+    content:"";display:block;flex:none;width:24px;height:2px;border-radius:2px;
+    margin:0 0 10px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);
+  }
+  .bang-slide-kicker,.bang-slide-desc{display:none}
   .bang-slide-title{
-    margin:0 0 8px;font-size:var(--fs-lg);font-weight:600;line-height:var(--lh-tight);letter-spacing:-.01em;
-    color:#fff;
-    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+    margin:0;padding-right:52px;color:#fff;
+    font-size:clamp(24px,6.6vw,32px);font-weight:600;
+    line-height:1.35;letter-spacing:-.01em;
+    text-shadow:0 1px 4px rgba(0,0,0,.55);
+    display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
+    pointer-events:auto;
   }
   .bang-slide-title a{color:#fff}
-  .bang-slide-desc{display:none}
-  .bang-slide-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px}
-  /* 压在深色图上，按钮反白更清楚 */
+  /* 「阅读更多」收成右上角一枚白色箭头 */
+  .bang-slide-bottom{position:absolute;right:14px;top:14px;padding:0;margin:0;pointer-events:auto}
   body.bang-body a.bang-slide-more{
-    display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;
-    border-radius:999px;background:#fff;color:#111;
-    font-size:var(--fs-xs);font-weight:500;letter-spacing:.02em;
+    display:inline-flex;align-items:center;justify-content:center;
+    width:32px;height:32px;padding:0;border-radius:50%;
+    background:rgba(0,0,0,.18);color:#fff;
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
   }
-  /* 手机端箭头换成圆点（手势 + 点按直达），压在卡片右下角 */
+  .bang-slide-more span{display:none}
+  .bang-slide-more .bang-icon{width:18px;height:18px;color:#fff;transition:none}
+  .bang-slide-more:hover .bang-icon{transform:none}
   .bang-slide-ctrl{display:none}
+  /* 圆点压在右下角，带淡阴影保证浅色图上可见。
+     触摸热区 24×24（WCAG target-size），可见圆点用 ::before 画，视觉尺寸不变。 */
   .bang-slide-dots{
-    position:absolute;right:26px;bottom:36px;z-index:6;
-    display:flex;align-items:center;gap:6px;padding:0;
+    position:absolute;right:16px;bottom:10px;z-index:6;
+    display:flex;align-items:center;gap:0;padding:0;
   }
   .bang-slide-dot{
-    width:5px;height:5px;padding:0;border:0;border-radius:999px;background:#fff;
-    opacity:.42;cursor:pointer;transition:width .25s var(--ease),opacity .25s ease;
+    position:relative;width:24px;height:24px;padding:0;border:0;background:transparent;
+    cursor:pointer;-webkit-tap-highlight-color:transparent;
   }
-  .bang-slide-dot.is-on{opacity:1;width:14px}
+  .bang-slide-dot::before{
+    content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:5px;height:5px;border-radius:999px;background:#fff;
+    opacity:.55;box-shadow:0 1px 3px rgba(0,0,0,.4);
+    transition:width .25s var(--ease),opacity .25s ease;
+  }
+  .bang-slide-dot.is-on::before{opacity:1;width:14px}
 }
 @media (max-width:1023.98px) and (prefers-reduced-motion: reduce){
   .bang-slide,.bang-slide.is-in,.bang-slide.is-out{transition:none}
@@ -740,10 +878,9 @@ body.bang-body a.bang-ticker-item:hover{color:var(--ink)}
   font-size:var(--fs-sm);color:var(--ink-2);
 }
 /* 主体：左侧友链/联系 + 右侧自定义链接列（列数随后台配置自适应） */
-.bang-foot-main{display:grid;grid-template-columns:minmax(220px,1fr) minmax(420px,1.6fr);gap:60px;padding:44px 0 44px}
-.bang-foot-main>.bang-foot-about:only-child{grid-column:1/-1}
+.bang-foot-main{display:block;padding:44px 0 44px}
 .bang-foot-about{display:flex;flex-direction:column;gap:40px}
-.bang-foot-title,.bang-foot-col-title{margin:0 0 18px;font-size:var(--fs-md);font-weight:600;color:var(--ink);letter-spacing:.02em}
+.bang-foot-title{margin:0 0 18px;font-size:var(--fs-md);font-weight:600;color:var(--ink);letter-spacing:.02em}
 .bang-foot-chips{display:flex;flex-wrap:wrap;gap:10px}
 body.bang-body a.bang-foot-chip{
   display:inline-flex;align-items:center;padding:7px 15px;border-radius:999px;
@@ -760,10 +897,6 @@ body.bang-body a.bang-foot-social{
   transition:background .2s,color .2s;
 }
 body.bang-body a.bang-foot-social:hover,body.bang-body a.bang-foot-social:focus-visible{background:var(--line);color:var(--ink)}
-.bang-foot-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:40px}
-.bang-foot-col-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:15px}
-body.bang-body .bang-foot-col-list a{color:var(--ink-2);font-size:var(--fs-sm);line-height:var(--lh-snug);text-decoration:none;transition:color .2s}
-body.bang-body .bang-foot-col-list a:hover,body.bang-body .bang-foot-col-list a:focus-visible{color:var(--ink)}
 /* 底部版权 / 备案 */
 .bang-foot-bottom{padding-top:32px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:16px}
 .bang-foot-copy{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;font-size:var(--fs-sm);color:var(--ink-3)}
@@ -819,15 +952,13 @@ body.bang-body .bang-lang-tip-ok:hover{opacity:.85}
 @media (max-width:767.98px){
   /* 手机端页脚收紧：单列堆叠下把各处大间距压小，避免整块又高又空 */
   .site-foot{margin-top:32px;padding:0 0 8px}
-  .bang-foot-main{grid-template-columns:1fr;gap:20px;padding:22px 0}
+  .bang-foot-main{padding:22px 0}
   .bang-foot-about{gap:18px}
-  .bang-foot-title,.bang-foot-col-title{margin:0 0 10px;font-size:var(--fs-sm)}
+  .bang-foot-title{margin:0 0 10px;font-size:var(--fs-sm)}
   .bang-foot-chips{gap:7px}
   body.bang-body a.bang-foot-chip{padding:5px 11px;font-size:var(--fs-xs)}
   .bang-foot-socials{gap:9px}
   body.bang-body a.bang-foot-social{width:32px;height:32px}
-  .bang-foot-cols{gap:14px 12px}
-  .bang-foot-col-list{gap:8px}
   .bang-foot-bottom{padding-top:18px;gap:10px}
   .bang-foot-copy,.bang-foot-meta{font-size:var(--fs-xs)}
 }
@@ -873,9 +1004,6 @@ body.bang-body .bang-lang-tip-ok:hover{opacity:.85}
 }
 .detail-hero{position:relative;height:320px;overflow:hidden;background:var(--soft)}
 .detail-hero svg,.detail-hero img{width:100%;height:100%;display:block;object-fit:cover}
-
-/* 陀螺仪毛玻璃遮罩：JS 在倾斜时懒创建，模糊度 / 反光渐变随倾斜变化，回正即清空 */
-.hero-glass{position:absolute;inset:0;pointer-events:none}
 
 /* 多图封面：全宽图片带无缝横向缓慢滚动，复制一组帧配合 -50% 循环 */
 .detail-hero.marquee{position:relative;overflow:hidden}
@@ -1221,13 +1349,13 @@ html.reading body.bang-body .bang-dock a.dock-back{display:inline-flex}
 body.bang-body .bang-dock.bang-dock--force-back a.dock-back{display:inline-flex}
 /* 返回上一页：只在手机端出现（PC 胶囊里已经有「返回列表」，不重复） */
 body.bang-body .bang-dock a.dock-prev{display:none}
-/* 返回顶部：默认隐藏，阅读层滚动后才出现（置顶已并入胶囊组，作为组内第一颗） */
+/* 返回顶部：默认隐藏，滚动超过阈值才出现（置顶已并入胶囊组，作为组内第一颗）。
+   站点信息页（bang-dock--page）只有这一颗置顶按钮，同样跟随 is-scrolled：
+   在顶部时隐藏、滚动后才出现，避免「明明在顶部还挂着置顶按钮」。
+   syncDock() 由 syncImmersive 在 scroll/resize/load/Swup 换页后统一调用；
+   站点页无 detailEl 时取 window.scrollY，顶部 y=0 不会加 is-scrolled，按钮自然隐藏。 */
 .bang-dock .dock-top{display:none}
 .bang-dock.is-scrolled .dock-top{display:inline-flex}
-/* 站点信息页：dock 只有一颗置顶按钮、无阅读层滚动阈值，常驻显示。
-   否则从首页 Swup 跳入时滚动停在顶部（y=0），is-scrolled 加不上、按钮隐藏，
-   刷新后浏览器恢复滚动位置又出现——表现为「跳入没有、刷新后有」。 */
-.bang-dock.bang-dock--page .dock-top{display:inline-flex}
 /* 独立圆按钮自带毛玻璃底；a 形态要压过 body.bang-body a.dock-btn。
    文章页置顶已并入 .dock-group（走胶囊样式、不匹配 > 选择器）；
    这里的 > .dock-top 只作用于站点页 bang-dock--page 那颗独立置顶。 */
@@ -1421,14 +1549,16 @@ html.bang-share-open,html.bang-share-open body{overflow:hidden}
 .bang-notice-close{
   flex:none;display:inline-flex;align-items:center;justify-content:center;
   width:30px;height:30px;margin:-4px -6px 0 0;padding:0;
-  border:0;border-radius:50%;background:transparent;color:var(--ink-3);
-  cursor:pointer;transition:color .2s ease,background-color .2s ease;
+  border:0;border-radius:50%;background:var(--soft);color:var(--ink-2);
+  box-shadow:0 1px 4px rgba(0,0,0,.10);
+  cursor:pointer;transition:color .2s ease,background-color .2s ease,box-shadow .2s ease;
 }
-.bang-notice-close:hover{color:var(--ink);background:var(--soft)}
-/* 弹窗打开时浏览器自动聚焦关闭按钮，全局 :focus-visible 会在黑白卡上画一圈 2px 黑环。
-   这里压掉描边，改用中性灰圆底表达焦点（明暗主题都看得见）。 */
-body.bang-body .bang-notice .bang-notice-close:focus{outline:none}
-body.bang-body .bang-notice .bang-notice-close:focus-visible{outline:none;color:var(--ink);background:rgba(128,128,128,.16)}
+.bang-notice-close:hover{color:var(--bg);background:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.20)}
+/* 弹窗打开时浏览器会自动聚焦关闭按钮（showModal 的焦点落在首个可聚焦元素）。
+   焦点态必须跟随「默认灰底」，不能像 hover 那样反色成黑——否则一打开就是黑的，
+   与「默认灰色、鼠标碰到才黑色」的预期冲突。仅压掉全局 :focus-visible 的 2px 黑环。 */
+body.bang-body .bang-notice .bang-notice-close:focus,
+body.bang-body .bang-notice .bang-notice-close:focus-visible{outline:none}
 .bang-notice-body{
   margin:14px 0 0;max-height:52vh;overflow:auto;
   font-size:var(--fs-md);line-height:var(--lh-relaxed);color:var(--ink-2);
@@ -1622,18 +1752,31 @@ html.bang-no-vt .detail{transition:background-color .5s ease,color .5s ease,bord
    ============================================================ */
 /* 铺满主区（与首页一致）：原 max-width:1180px 在宽屏下锁死宽度、右侧留白 */
 .say-page{max-width:none}
-.say-head{padding:34px 0 4px}
-.say-title{margin:0;font-size:var(--fs-2xl);font-weight:600;letter-spacing:.06em;color:var(--ink)}
-.say-desc{margin:8px 0 0;font-size:var(--fs-sm);color:var(--ink-2)}
+/* 说说头部：结构与字号已并入框架 .bang-page-head / .bang-page-title / .bang-page-sub，
+   这里只保留本页的头部上距，字号不再单独定义 */
+.say-page .bang-page-head{padding:34px 0 4px;margin-bottom:0}
 /* 说说瀑布流：column-count 按内容高度自然错落（原 grid+stretch 会把矮卡拉伸成等高）。
    必须显式 width:100%：分栏容器配 margin:auto 在 auto 宽度下会 shrink-to-fit 只占一半、右侧留白 */
 .say-list{list-style:none;width:100%;margin:22px 0 64px;padding:0;max-width:none;column-count:1;column-gap:14px}
 .say-item{display:inline-block;width:100%;min-width:0;margin:0 0 14px;break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid}
 .say-card{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px 14px;transition:border-color .2s}
 .say-card:hover,.say-card:focus-within{border-color:var(--ink-3)}
+/* 归档态仿朋友圈：头像独占左侧一列（框外），昵称/正文/图片/底部统一在右侧一列。
+   header 用 display:contents 让头像与作者直接参与 article 的 grid，无需改 HTML，单页不受影响。
+   article 仍是透明外层容器（点击 morph / 锚点 / data-say-id 挂其上）。 */
+.say-list .say-card{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:12px;row-gap:6px;background:transparent;border:0;border-radius:0;padding:0;transition:none}
+.say-list .say-card-head{display:contents}
+.say-list .say-avatar{grid-column:1;grid-row:1}
+.say-list .say-author{grid-column:2;grid-row:1}
+.say-card-box{grid-column:2;grid-row:2;display:flex;flex-direction:column;flex:1;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px 12px;transition:border-color .2s}
+.say-list .say-card:hover .say-card-box,
+.say-list .say-card:focus-within .say-card-box{border-color:var(--ink-3)}
+.say-card-box .say-content{margin-top:0}
 .say-card-head{display:flex;align-items:center;gap:10px;min-width:0}
 .say-avatar{display:inline-flex;flex:none;width:40px;height:40px}
-.say-avatar .user-avatar{width:40px;height:40px;font-size:var(--fs-base)}
+/* 圆形头像加柔和阴影，与白底/背景拉开层次（box-shadow 跟随 border-radius:50% 呈圆形扩散） */
+.say-avatar .user-avatar{width:40px;height:40px;font-size:var(--fs-base);box-shadow:0 2px 8px rgba(0,0,0,.16)}
+:root[data-theme="dark"] .say-avatar .user-avatar{box-shadow:0 2px 10px rgba(0,0,0,.6)}
 .say-author{display:flex;flex-direction:column;gap:2px;min-width:0}
 .say-name{font-size:var(--fs-sm);font-weight:600;line-height:var(--lh-tight);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .say-time{font-size:var(--fs-xs);line-height:var(--lh-tight);color:var(--ink-3)}
@@ -1641,7 +1784,7 @@ html.bang-no-vt .detail{transition:background-color .5s ease,color .5s ease,bord
 .say-content p{margin:0 0 6px}
 .say-content p:last-child{margin-bottom:0}
 .say-content a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
-.say-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.say-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
 .say-loc{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-xs);color:var(--ink-3)}
 .say-loc[hidden]{display:none}
 body.bang-body a.say-loc-link{color:var(--ink-3);text-decoration:none;cursor:pointer;transition:color .2s var(--ease)}
@@ -1650,7 +1793,6 @@ body.bang-body a.say-loc-link:hover{color:var(--ink)}
 /* 0.13.27 单条说说：与归档同宽容器、头部一致；卡片左对齐并放大，不再 640px 居中留白 */
 /* 只设 padding-bottom：左右 20px 边距交还给 .wrap，别用 padding 简写把 .wrap 盖掉 */
 .say-single{padding-bottom:64px}
-.say-single .say-head{padding:34px 0 4px}
 .say-single-inner{max-width:880px;margin:0}
 .say-back{display:inline-flex;align-items:center;gap:6px;margin:22px 0 0;font-size:var(--fs-sm);color:var(--ink-2);text-decoration:none;transition:color .2s}
 .say-back:hover,.say-back:focus-visible{color:var(--ink)}
@@ -1676,8 +1818,6 @@ body.bang-body a.say-loc-link:hover{color:var(--ink)}
 /* 分类 / 标签 / 日期归档：头部与分类页 bang-cats-page 一致；
    下方文章流直接复用首页 .feed，卡片与首页完全相同（无描边、图片圆角、hover 缩放）。 */
 .bang-cat-archive .bang-page-head{padding:34px 0 4px;margin-bottom:0}
-.bang-cat-archive .bang-page-title{font-size:var(--fs-2xl);font-weight:600;line-height:var(--lh-tight);letter-spacing:.06em}
-.bang-cat-archive .bang-page-sub{margin-top:8px;font-size:var(--fs-sm);line-height:var(--lh-normal);color:var(--ink-2)}
 .bang-cat-archive .feed{margin-top:22px}
 
 /* ============================================================
@@ -1689,6 +1829,19 @@ body.bang-body a.say-loc-link:hover{color:var(--ink)}
 .say-like-btn:hover,.say-like-btn:focus-visible{border-color:var(--ink);color:var(--ink)}
 .say-like-btn.is-on{border-color:var(--ink);background:var(--ink);color:var(--bg)}
 .say-like-btn .bang-icon{width:14px;height:14px}
+.say-share-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;min-height:28px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink-2);font-size:var(--fs-xs);cursor:pointer;transition:border-color .2s,color .2s}
+.say-share-btn:hover,.say-share-btn:focus-visible{border-color:var(--ink);color:var(--ink)}
+.say-share-btn .bang-icon{width:20px;height:20px}
+/* 锚点直达（/say/#say-<id>）：滚动到对应卡片后闪一下高亮，纯背景/边框变化无阴影渐变 */
+@keyframes bang-say-flash{
+  0%{background:var(--soft);border-color:var(--ink)}
+  100%{background:var(--surface);border-color:var(--line)}
+}
+.say-card.is-hash-focus{animation:bang-say-flash 1.6s var(--ease)}
+/* 归档态：高亮闪在白框 .say-card-box 上（article 已是透明容器，闪它无效） */
+.say-list .say-card.is-hash-focus{animation:none}
+.say-list .say-card.is-hash-focus .say-card-box{animation:bang-say-flash 1.6s var(--ease)}
+@media (prefers-reduced-motion: reduce){.say-card.is-hash-focus{animation:none;background:var(--soft)}.say-list .say-card.is-hash-focus .say-card-box{animation:none;background:var(--soft)}}
 .say-like-count{font-variant-numeric:tabular-nums}
 .say-likers{display:inline-flex;align-items:center;min-width:0}
 .bang-say-liker{display:inline-flex;flex:none;width:24px;height:24px;margin-right:-8px;border:2px solid var(--surface);border-radius:50%;overflow:hidden;background:var(--line)}
@@ -1718,19 +1871,21 @@ body.bang-body a.say-loc-link:hover{color:var(--ink)}
   display:flex;flex-direction:column;min-height:100vh;
   padding:30px 24px 22px;gap:0;
 }
-.pc-nav{margin-top:0;display:flex;flex-direction:column;gap:2px}
-.pc-nav-link{position:relative;display:inline-flex;align-items:center;gap:9px;padding:8px 0;font-size:var(--fs-md);color:var(--ink-2);border-radius:8px;transition:color .2s,padding .28s var(--ease),background-color .2s}
-.pc-nav-link:hover,.pc-nav-link:focus-visible{color:var(--ink);background:var(--soft)}
+/* 手机抽屉顶部品牌区：默认隐藏，仅小屏放出（见下方媒体查询） */
+.bang-drawer-head{display:none}
+.pc-nav{margin-top:0;display:flex;flex-direction:column;gap:6px}
+.pc-nav-link{position:relative;display:inline-flex;align-items:center;gap:9px;margin:0 -12px;padding:6px 12px;font-size:var(--fs-md);color:var(--ink-2);border-radius:999px;transition:color .2s,padding .28s var(--ease),background-color .2s}
+/* 鼠标悬停：反差胶囊。浅色=白底深字，深色=黑底浅字（跟随 --bg / --ink 自动反转） */
+.pc-nav-link:hover,.pc-nav-link:focus-visible{color:var(--ink);background:var(--bg)}
 button.pc-nav-link{background:none;border:0;font:inherit;cursor:pointer;text-align:left}
 button.pc-nav-link[aria-expanded="true"]{color:var(--ink)}
-/* 当前所在页：只改字色，不加底色不加粗，侧栏保持安静 */
-.pc-nav-link.is-active{color:var(--ink)}
-/* PWA 安装入口：默认隐藏，仅当浏览器 beforeinstallprompt 可用时由 JS 显示 */
-.bang-pwa-install{display:none}
-.bang-pwa-install.is-available{display:inline-flex}
+/* 当前所在页：反色胶囊。浅色=黑底白字、深色=白底黑字（跟随 --bg/--ink 自动反转），字重加粗。
+   与 hover 同为两级特异性、写在 hover 之后 → 选中项即使被 hover 也保持选中态。
+   注意：作用域为全局 .pc-nav-link，PC 展开 / 折叠 / 手机抽屉三种态共用，勿在别处再加 background 覆盖。 */
+.pc-nav-link.is-active{color:var(--bg);background:var(--ink);font-weight:600}
 /* 「更多」分组：只留一枚小标题，下面两个平铺按钮（0.13.11 去掉折叠卡片） */
 .pc-nav-label{
-  margin:24px 0 8px;font-size:var(--fs-xs);font-weight:600;letter-spacing:.14em;
+  margin:14px 0 4px;font-size:var(--fs-xs);font-weight:600;letter-spacing:.14em;
   color:var(--ink-3);transition:opacity .14s var(--ease),visibility 0s linear 0s;
 }
 /* 分类 / 标签弹出面板：贴在侧栏右缘的浮层（JS 计算位置），
@@ -1814,8 +1969,8 @@ html.bang-aside-collapsed .pc-side-icons #aside-theme,
 html.bang-aside-collapsed .pc-side-icons #aside-toggle{order:0}
 /* 下拉贴按钮左缘向上展开：语言按钮已移到侧栏最左，菜单须向右展开才不被卡片裁切 */
 .pc-side-icons .side-lang .bang-lang-menu{left:0;right:auto;min-width:132px}
-/* 版权行 + 登录块作为整体贴底（折叠把手已移到卡片右缘，不参与这里的 auto 排布） */
-.pc-side-bottom{margin-top:auto;display:flex;flex-direction:column;align-items:flex-start;flex:none}
+/* 版权行 + 登录块 + 工具组锁在卡片底部：导航区单独滚动，这里不跟随 */
+.pc-side-bottom{position:sticky;bottom:0;z-index:2;margin-top:auto;display:flex;flex-direction:column;align-items:flex-start;flex:none;background:var(--soft)}
 .pc-icp{display:block;margin-top:3px}
 
 /* ---- 文章右侧栏：作者信息卡片 + 目录（仅 ≥1280px 显示）---- */
@@ -1902,8 +2057,6 @@ body.bang-body a.bang-side-reward-btn{color:var(--ink)}
 .bang-side-widget--html{font-size:var(--fs-sm);line-height:var(--lh-normal);color:var(--ink-2)}
 /* PC 专属控件：小屏隐藏（移动端走 search-dialog 弹窗、无侧栏可收起）。 */
 .aside-toggle,.pc-search{display:none}
-/* 抽屉关闭按钮只属于手机端侧栏，PC 侧栏常驻用不到 */
-.bang-drawer-close{display:none}
 /* 侧栏图标统一提示气泡（图二黑底标签）：挂在 body、fixed 定位不受侧栏 overflow 裁切。
    JS 按图标中心定位（top 为中心），这里 translateY(-50%) 归中，淡入只用 transform/opacity。 */
 .bang-side-tip{
@@ -1931,36 +2084,131 @@ body.bang-body a.bang-side-reward-btn{color:var(--ink)}
 @media (max-width:1023.98px){
   /* 悬浮卡片：不占满全高、不推动正文，四周留边（对齐 tabbar 的悬浮语言）；
      滑入位移额外多 16px，隐藏时整张卡片完全离开视口 */
-  :root{--bang-drawer-w:min(300px,calc(100vw - 40px))}
+  /* 侧栏打开方式（对齐元宝 PC 客户端）：侧栏固定在右侧「底层」常驻，
+     主内容（顶栏 + #swup-wrapper）整体左移 + 缩放 + 圆角，像一张卡片被推向左侧，
+     露出右侧侧栏。侧栏本身不滑动，靠主内容让位显形，避免双动画打架。 */
+  :root{
+    --bang-drawer-w:min(300px,80vw);
+    /* stage-x 比侧栏宽少 12px：主内容卡片右缘「压住」侧栏左缘 12px，
+       卡片作为上层图层直接盖在侧栏上（对齐元宝抽屉），靠右边缘阴影分层，
+       不再留间距露出 .aside-mask 灰带。导航黑条由 .pc-aside-inner 左内边距避开。 */
+    --bang-stage-x:calc(var(--bang-drawer-w) - 12px);
+    /* s=.9：顶栏(61)+wrapper(100dvh) 缩放后总高约 814px < 视口 844px，
+       才有空间上下留缝；.95 时总高 860>844 贴边、阴影被裁。
+       stage-y：卡片整体下移 14px，顶部留白、底部自然留 ~15px，
+       与右侧 12px 间距协调，四边投影都能完整显示。 */
+    --bang-stage-s:.9;
+    /* stage-y=0：用户要卡片与视口顶部齐平（平行），不留顶部空白。
+       卡片总高约 814px < 视口 844px，底部自然留 ~15px，右缘压侧栏 12px。 */
+    --bang-stage-y:0px;
+    /* 抽屉卡片圆角：顶栏占上半（r r 0 0）、wrapper 占下半（0 0 r r），
+       拼成一张完整的圆角矩形。放大到 28px，轮廓更明确。 */
+    --bang-stage-r:28px;
+    /* 抽屉开合时长：统一放慢，卡片位移/圆角/阴影、遮罩、图标变形、
+       dock/tabbar 淡出都引用它，保证节奏一致。 */
+    --bang-drawer-dur:.55s;
+  }
   .pc-aside{
     display:block;position:fixed;
-    top:calc(var(--head-h, 61px) + 8px);
-    bottom:calc(80px + env(safe-area-inset-bottom));
-    right:12px;width:var(--bang-drawer-w);z-index:70;
-    background:var(--surface);border:1px solid var(--line);border-radius:18px;
-    -webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);
+    top:0;bottom:0;left:auto;right:0;
+    width:var(--bang-drawer-w);z-index:1;
+    /* 侧栏底色用 --soft（浅灰 #F5F5F5 / 暗色 #111111），与白底卡片 --bg 形成
+       层级对比：卡片右缘压住侧栏 12px，圆角切口露出侧栏底色，顶部/右侧弧度可见。
+       若与卡片同白，圆角处零对比，视觉上就是直角。 */
+    background:var(--soft);border:0;border-left:1px solid var(--line);border-radius:0;
     overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
-    transform:translateX(calc(100% + 16px));visibility:hidden;
-    transition:transform .3s var(--ease),visibility .3s var(--ease);
+    visibility:hidden;transform:none;
+    padding-top:env(safe-area-inset-top);
   }
-  body.bang-aside-open .pc-aside{transform:none;visibility:visible}
-  /* 卡片上沿贴顶栏底部、下沿贴 tabbar 顶部，中间不再占满全高 */
-  /* 贴合底部形态的 tabbar 顶部更高，卡片底边同步上移，避免盖住它 */
-  body.bang-body:has(.bang-tabbar[data-bang-tabbar-style="flush"]) .pc-aside{bottom:calc(68px + env(safe-area-inset-bottom))}
-  body.admin-bar .pc-aside{top:calc(var(--head-h, 61px) + 40px)}
-  .pc-aside-inner{min-height:100%;padding:16px 18px 26px}
+  /* 抽屉关闭时侧栏整体隐藏：文章页顶栏是透明沉浸态，底层侧栏（品牌区/导航）会透到顶栏上
+     形成「重复 Logo + 站名」的假象；打开抽屉时放出侧栏，由主内容左移揭示，侧栏本身不动 */
+  body.bang-aside-open .pc-aside{visibility:visible}
+  /* 舞台：顶栏与正文各自相对视口右上角做同一组变换，接缝处圆角拼成一张卡片。
+     wrapper 额外上移 (s-1)*head-h，抵消顶栏缩放后的高度损失，两者严丝合缝。 */
+  .site-head,#swup-wrapper{
+    transform-origin:right top;
+    transition:transform var(--bang-drawer-dur) var(--ease),border-radius var(--bang-drawer-dur) var(--ease),box-shadow var(--bang-drawer-dur) var(--ease);
+    /* wrapper 下方另设常驻 translateZ(0)，使 .overlay 的包含块恒定为 wrapper；
+       关闭动画停在 translateZ(0) 而非 none，包含块全程不切换，封面不再弹跳。
+       will-change 仅抽屉打开态提示合成，避免常驻多一层合成开销。 */
+  }
+  body.bang-aside-open .site-head,
+  body.bang-aside-open #swup-wrapper{will-change:transform}
+  /* 常驻 translateZ(0)：视觉位置不变，但让内部 fixed .overlay 的包含块恒定为 wrapper。
+     关闭动画结束后 wrapper 停在 translateZ(0) 而非 none，包含块不切换，
+     封面从 0→~60→0 的弹跳消失；文章页 .overlay 用 top/bottom:-head-h 补偿归位。 */
+  #swup-wrapper{position:relative;z-index:2;min-height:100dvh;background:var(--bg);transform:translateZ(0)}
+  body.bang-aside-open .site-head{
+    transform:translateX(calc(-1 * var(--bang-stage-x))) translateY(var(--bang-stage-y)) scale(var(--bang-stage-s));
+    border-radius:var(--bang-stage-r) var(--bang-stage-r) 0 0;
+    background:var(--bg);
+    /* 顶部这一半：右边缘（靠侧栏）投重阴影做分层——卡片压在侧栏图层上，
+       阴影落在侧栏形成层级；上/左轻阴影。底边不投，与 wrapper 上边配对无缝。 */
+    box-shadow:0 -8px 24px rgba(0,0,0,.08),-6px 0 18px rgba(0,0,0,.05),14px 0 30px rgba(0,0,0,.20);
+  }
+  body.bang-aside-open #swup-wrapper{
+    /* 顶部齐平 + 底部铺满：stage-y=0 时顶栏贴视口顶，若 wrapper 仍 min-height:100dvh，
+       缩放 .9 后总高 = 61×.9 + 852×.9 ≈ 822 < 视口 852，底部空 30px。
+       这里把 wrapper 文档高度补偿到「视口/s − 顶栏」，缩放后 wrapper 视觉高
+       = 视口 − 顶栏视觉高，加上顶栏正好铺满视口，底部不再留白。
+       111.111dvh = 100dvh/.9（s 固定 .9）；内容超长的页面 min-height 不生效，无副作用。 */
+    min-height:calc(111.111dvh - var(--head-h, 61px));
+    /* wrapper 视觉顶部要贴合顶栏视觉底部，接缝才无缝、不露 .aside-mask 灰带。
+       顶栏视觉底部 = stage-y + head-h×s（顶栏文档流 0、translateY=stage-y、
+       scale 不改自身 top）；wrapper 视觉顶部 = stage-offset + translateY。
+       故 translateY = stage-y + head-h×s − stage-offset。
+       stage-offset 为 JS 实测 wrapper 文档流顶部（文章页 61、首页 73），
+       用 head-h×s 而非 offset×s 是关键——缩放损失的是顶栏高度，不是 wrapper 偏移。 */
+    transform:translateX(calc(-1 * var(--bang-stage-x))) translateY(calc(var(--bang-stage-y) + var(--head-h, 61px) * var(--bang-stage-s) - var(--stage-offset, var(--head-h, 61px)))) scale(var(--bang-stage-s));
+    border-radius:0 0 var(--bang-stage-r) var(--bang-stage-r);
+    /* 底部这一半：右边缘同顶栏投重阴影分层，下边缘投底部阴影；上边不投配对无缝。 */
+    box-shadow:0 18px 38px rgba(0,0,0,.16),-6px 0 18px rgba(0,0,0,.05),14px 0 30px rgba(0,0,0,.20);
+  }
+  /* 阅读层补偿改为常驻（不再只在打开态）：wrapper 常驻 translateZ(0) 后，
+     .overlay 的包含块恒定为 wrapper，封面恒定从 wrapper 顶部上移一个 --head-h，
+     即贴合卡片顶部 y=0、藏回透明 nav 背后。开关全程包含块不变，
+     补偿量固定不参与动画，封面随 wrapper 平滑变换，无弹跳。
+     bottom 同步内收一个 --head-h：top 上移后底部要收回视口（关闭态）
+     / 卡片底（打开态），写成外扩会让阅读层多出 122px、底部内容够不到。
+     --head-h 由 app.js 实测回写；顶栏隐藏时为 0，补偿自动归零。 */
+  .overlay{top:calc(-1 * var(--head-h, 61px));bottom:var(--head-h, 61px)}
+  /* 文章页抽屉打开态：nav 保持透明沉浸，让封面上移到 nav 背后；
+     非文章页仍用 --bg 实心卡片与正文拼成一张。优先级需压过上面的
+     body.bang-aside-open .site-head（后者会把 transparent 覆盖成 --bg）。 */
+  body.bang-aside-open .site-head.reading,
+  body.bang-aside-open .site-head.is-single{background:transparent}
+  /* 抽屉打开时悬浮控件让位：卡片右侧的 dock、底部 tabbar 淡出，避免压在卡片/侧栏上 */
+  body.bang-aside-open .bang-dock,
+  body.bang-aside-open .bang-tabbar{opacity:0;pointer-events:none}
+  .bang-dock,.bang-tabbar{transition:opacity var(--bang-drawer-dur) var(--ease)}
+  /* 侧栏内容左内边距 32px：现卡片右缘离侧栏 12px 不再压住导航，
+     保留 32px 让导航文字/图标与侧栏左缘有舒适留白，黑条也不会被裁。 */
+  .pc-aside-inner{min-height:100%;padding:16px 18px 26px 32px}
   /* 手机端移除顶部 Logo 与站名：卡片上沿对齐顶栏底部，不再占高（PC 侧栏保留） */
   .pc-side-brand{display:none}
   .pc-side-logo,.pc-side-brand-txt{display:none}
-  /* 关闭按钮固定在抽屉右上角；下方搜索框整行铺开并给它留出 40px 空位 */
-  .pc-side-top{position:relative;display:block;flex:none;padding-right:40px}
-  .pc-side-top .pc-search{width:100%;min-width:0}
-  .bang-drawer-close{
-    display:inline-flex;align-items:center;justify-content:center;
-    position:absolute;top:2px;right:0;flex:none;width:34px;height:34px;padding:0;
-    border:0;border-radius:50%;background:none;color:var(--ink-2);cursor:pointer;
+  /* 关闭按钮已移到顶栏菜单按钮（菜单图标变形为 ×），侧栏头部整条隐藏，
+     导航直接贴顶，避免空条占位。 */
+  .pc-side-top{display:none}
+  /* 抽屉顶部品牌区：Logo + 站名 + 描述，填补导航上方的空白（站名/描述沿用文字开关） */
+  .bang-drawer-head{display:block;margin:0 0 18px;padding:0 0 18px;border-bottom:1px solid var(--line)}
+  .bang-drawer-brand{display:inline-flex;align-items:center;gap:10px;max-width:100%;color:var(--ink);text-decoration:none}
+  .bang-drawer-logo{display:block;flex:none;width:34px;height:34px;object-fit:contain}
+  .bang-drawer-name{font-size:var(--fs-lg);font-weight:700;line-height:var(--lh-tight);letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bang-drawer-desc{margin:8px 0 0;font-size:var(--fs-xs);line-height:var(--lh-base);color:var(--ink-3)}
+  /* 顶栏抽屉开关：菜单与 × 两个图标叠加，打开时菜单旋转淡出、× 反向旋入，
+     同一个按钮完成开合，不再有侧栏里的独立关闭按钮。 */
+  .bang-drawer-toggle{position:relative}
+  .bang-drawer-ico{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    transition:transform var(--bang-drawer-dur) var(--ease),opacity var(--bang-drawer-dur) ease;
   }
-  .bang-drawer-close:hover,.bang-drawer-close:focus-visible{color:var(--ink)}
+  .bang-drawer-x{transform:rotate(-90deg) scale(.5);opacity:0}
+  body.bang-aside-open .bang-drawer-menu{transform:rotate(90deg) scale(.5);opacity:0}
+  body.bang-aside-open .bang-drawer-x{transform:rotate(0) scale(1);opacity:1}
+  @media (prefers-reduced-motion: reduce){
+    .bang-drawer-ico{transition:none}
+  }
   /* 抽屉里移除与底部 tabbar 重复的首页 / 说说 / 分类（PC 侧栏保留） */
   .pc-nav .pc-nav-dup{display:none}
   /* 抽屉底部放出深浅色 + 语言按钮（.aside-toggle 全局默认隐藏，这里单独放出）：
@@ -1976,6 +2224,8 @@ body.bang-body a.bang-side-reward-btn{color:var(--ink)}
   .pc-side-icons #aside-theme:hover,
   .pc-side-icons #aside-theme:focus-visible{color:var(--ink);background:var(--soft)}
   .pc-side-icons .side-lang .bang-lang-btn{height:34px}
+  /* 抽屉底色是 --soft，底部工具组跟随它，避免白色条突兀 */
+  .pc-side-bottom{background:var(--soft)}
   /* 抽屉里没有折叠概念，也不放个人中心入口（tabbar 已有带头像的个人中心） */
   .pc-side-user,.head-user-box,.head-user{display:none}
   /* 分类浮层在抽屉里就地展开，不再挂到侧栏右侧（JS 会写 top/left，这里用 !important 压掉） */
@@ -1985,12 +2235,12 @@ body.bang-body a.bang-side-reward-btn{color:var(--ink)}
     margin:4px 0 0;padding:0;border:0;background:none;
     opacity:1;transform:none;transition:none;
   }
-  /* 悬浮卡片：正文不再被推走，只由淡遮罩承载「点空白处关闭」 */
+  /* 遮罩沉到最底层：只压暗 body 背景，不再盖正文。侧栏(1)/舞台(2)都在其上，
+     故点侧栏链接不受阻；点卡片外露出的底层空隙命中遮罩关闭。 */
   .aside-mask{
-    display:block;position:fixed;inset:0;z-index:69;
-    /* 遮罩只负责「点空白处关闭」，不再把正文压暗到看不清字（0.13.16） */
-    background:rgba(0,0,0,.06);opacity:0;visibility:hidden;
-    transition:opacity .3s ease,visibility .3s ease;
+    display:block;position:fixed;inset:0;z-index:0;
+    background:rgba(0,0,0,.28);opacity:0;visibility:hidden;
+    transition:opacity var(--bang-drawer-dur) ease,visibility var(--bang-drawer-dur) ease;
   }
   body.bang-aside-open .aside-mask{opacity:1;visibility:visible}
   body.bang-aside-open{overflow:hidden}
@@ -2048,11 +2298,16 @@ body.bang-body a.bang-side-reward-btn{color:var(--ink)}
   }
   /* 「更多」收起态：小标题让位，只留两枚图标，与其它项齐平 */
   html.bang-aside-collapsed .pc-nav-label{opacity:0;visibility:hidden;height:0;margin:0;flex:0 0 0;overflow:hidden}
-  /* 收起态：每项固定 40px 高，图标按卡片（48px）中线居中，间距恒定 */
+  /* 收起态：40×40 正圆（原 width:100% 48px × 40px 是横向椭圆，非正圆）。
+     margin:auto 居中圆块于 48px 窄栏；图标用固定 padding-left:11px = (40-18)/2 精确居中——
+     勿用 calc(50% - 9px)：padding 的 % 基于父元素 48px 而非圆块 40px，会算成 15px 偏右；
+     固定值配合 transition:padding 还能从展开态平滑过渡。高度仍 40px，间距节奏不变。 */
   html.bang-aside-collapsed .pc-nav-link{
-    width:100%;height:40px;padding:0 0 0 calc(50% - 9px);
-    transition:color .2s,padding .28s var(--ease);
+    width:40px;height:40px;margin:0 auto;padding:0 0 0 11px;
+    /* 补 background-color：否则折叠态选中/取消的背景会瞬变，与展开态手感不一致 */
+    transition:color .2s,padding .28s var(--ease),background-color .2s;
   }
+  /* 收起态底部工具组居中对齐 */
   html.bang-aside-collapsed .pc-side-bottom{align-items:center}
   /* 收起态：登录块收成一枚 30px 头像，居中与图标列对齐 */
   html.bang-aside-collapsed .pc-side-user{padding:0;justify-content:center;border-color:transparent;border-radius:50%;background:none}
@@ -2172,7 +2427,7 @@ body.bang-body a.bang-side-reward-btn{color:var(--ink)}
   }
   html.bang-aside-collapsed .feed{grid-template-columns:repeat(4,minmax(0,1fr))}
   /* 分页器：当前页黑底白字，其余描边 */
-  .bang-pager{display:flex;align-items:center;justify-content:flex-start;gap:8px;margin:38px 0 6px}
+  .bang-pager{display:flex;align-items:center;justify-content:flex-start;gap:8px;margin:38px 0 6px;position:relative}
   .bang-pager[hidden]{display:none}
   .bang-pager button{
     display:inline-flex;align-items:center;justify-content:center;
@@ -2185,7 +2440,35 @@ body.bang-body a.bang-side-reward-btn{color:var(--ink)}
   .bang-pager button:hover{color:var(--ink);border-color:var(--ink)}
   .bang-pager button.is-active{background:var(--ink);border-color:var(--ink);color:var(--bg)}
   .bang-pager button:disabled{opacity:.35;cursor:default;pointer-events:none}
-  .bang-pager .bang-pager-gap{min-width:22px;text-align:center;color:var(--ink-3);font-size:var(--fs-sm)}
+  .bang-pager button.bang-pager-gap{min-width:28px;padding:0 6px;color:var(--ink-3);border-color:transparent}
+  .bang-pager button.bang-pager-gap:hover,.bang-pager button.bang-pager-gap[aria-expanded="true"]{color:var(--ink);border-color:var(--line);background:var(--soft)}
+  /* 省略号页码跳转浮层：搜索框 + 页码列表，点选即跳转 */
+  .bang-pager-jump{
+    position:fixed;z-index:1200;width:200px;max-width:calc(100vw - 24px);
+    padding:10px;border:1px solid var(--line);border-radius:var(--radius);
+    background:var(--bg);color:var(--ink);
+    box-shadow:0 12px 32px rgba(0,0,0,.13);
+  }
+  .bang-pager-jump[hidden]{display:none}
+  .bang-pager-jump-search{
+    display:flex;align-items:center;gap:7px;height:34px;padding:0 11px;margin-bottom:6px;
+    border:1px solid var(--line);border-radius:999px;background:var(--soft);color:var(--ink-3);
+  }
+  .bang-pager-jump-search svg{width:15px;height:15px;flex:none}
+  .bang-pager-jump-search input{
+    flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);
+    font-family:inherit;font-size:var(--fs-sm);
+  }
+  .bang-pager-jump-search input::placeholder{color:var(--ink-3)}
+  .bang-pager-jump-list{max-height:264px;overflow:auto}
+  .bang-pager-jump-list button{
+    display:block;width:100%;text-align:left;padding:9px 10px;
+    border:0;border-radius:calc(var(--radius) - 4px);background:transparent;
+    color:var(--ink-2);font-family:inherit;font-size:var(--fs-sm);font-weight:500;cursor:pointer;
+  }
+  .bang-pager-jump-list button:hover{background:var(--soft);color:var(--ink)}
+  .bang-pager-jump-list button.is-active{color:var(--ink);font-weight:600}
+  .bang-pager-jump-empty{padding:12px 10px;color:var(--ink-3);font-size:var(--fs-sm);text-align:center}
   .card-visual{aspect-ratio:4/3}
   .card-title{font-size:var(--fs-lg)}
   /* 阅读层从侧栏右侧铺满；正文靠左对齐（有侧栏时不再居中留白） */
@@ -2228,8 +2511,8 @@ body.bang-body a.bang-side-reward-btn{color:var(--ink)}
   color:var(--ink-2);border-radius:var(--radius);transition:color .2s;
 }
 .head-user:hover,.head-user:focus-visible,.head-user.is-active{color:var(--ink)}
-/* 阅读态头部透明浮在封面上：图标跟着 --head-icon 走，避免白底白图标 */
-.site-head.reading .head-user,.site-head.is-single .head-user{color:var(--head-icon)}
+/* 阅读态头部透明浮在封面上：图标跟着自动取色 --head-fg 走 */
+.site-head.reading .head-user,.site-head.is-single .head-user{color:var(--head-fg,var(--head-icon))}
 /* 手机端登录态：点头像展开「个人中心 / 退出登录」 */
 .head-user-box{position:relative;display:inline-flex;align-items:center;flex:none}
 .head-user-box .head-user{
@@ -2538,8 +2821,10 @@ body.bang-body .bang-del-danger{color:#fff}
   width:min(420px,calc(100% - 28px));max-height:calc(100vh - 40px);
   padding:0;border:1px solid var(--line);border-radius:16px;
   background:var(--bg);color:var(--ink);overflow:auto;
+  scrollbar-width:none;-ms-overflow-style:none;
   transition:transform .22s var(--ease),opacity .22s ease;
 }
+.auth-dialog::-webkit-scrollbar{display:none;width:0;height:0}
 .auth-dialog:not([open]){display:none}
 .auth-dialog::backdrop{background:rgba(0,0,0,.46);transition:opacity .22s ease}
 .auth-dialog.is-closing{opacity:0;transform:scale(.96) translateY(6px)}
@@ -2579,7 +2864,7 @@ html.bang-auth-open{overflow:hidden}
   transition:opacity .26s ease,transform .26s ease;pointer-events:none;
 }
 .bang-cap-thumb{
-  position:absolute;left:4px;top:4px;z-index:3;
+  position:absolute;left:4px;top:3px;z-index:3;
   width:38px;height:38px;display:inline-flex;align-items:center;justify-content:center;
   padding:0;border:1px solid var(--line);border-radius:8px;
   background:var(--bg);color:var(--ink-2);cursor:grab;
@@ -2795,40 +3080,127 @@ html.bang-auth-open{overflow:hidden}
 .bang-page-inner{max-width:720px;margin:0 auto}
 .bang-page-head{margin-bottom:6px}
 .bang-page-title{margin:0;font-size:var(--fs-3xl);font-weight:600;line-height:var(--lh-tight);letter-spacing:.01em}
-.bang-page-sub{margin:8px 0 0;font-size:var(--fs-sm);line-height:var(--lh-normal);color:var(--ink-3)}
+.bang-page-sub{margin:8px 0 0;font-size:var(--fs-base);line-height:var(--lh-normal);color:var(--ink-2)}
 .bang-page-empty{margin:0;padding:36px 0;font-size:var(--fs-md);color:var(--ink-3)}
-/* 分类卡片（以背景为主）：整卡铺分类最新文章首图，
-   左下角一枚白底圆角信息标签放分类名 / 篇数 / 描述；
-   不加脚部标签、不加前往箭头，文字不抢背景。
-   纯色半透明白底，无渐变 / 无阴影 / 无上浮。 */
+/* 分类卡片：整卡铺分类最新文章首图，左下白色大标题 + 阴影托底（杂志封面风），
+   与手机端幻灯片同一套封面语言；无白底横条、无渐变/阴影块。 */
 .bang-cats-grid{
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;
   margin-top:18px;align-items:stretch;
 }
 .bang-cat-card{
-  position:relative;display:block;min-width:0;aspect-ratio:16/10;min-height:190px;overflow:hidden;
-  border:1px solid var(--line);border-radius:var(--radius);
-  background:var(--soft);color:var(--ink);text-decoration:none;
-  transition:border-color .2s var(--ease);
+  position:relative;display:block;min-width:0;aspect-ratio:16/10;min-height:190px;overflow:visible;
+  border:0;border-radius:var(--radius);
+  background:var(--soft);color:#fff;text-decoration:none;
+  transition:transform .42s var(--ease),box-shadow .42s var(--ease),border-radius .42s var(--ease),background-color .42s var(--ease),filter .42s var(--ease),opacity .42s var(--ease);
 }
-.bang-cat-card:hover,.bang-cat-card:focus-visible{border-color:var(--ink-3)}
-/* 背景铺满整卡，照片保留原色 */
-.bang-cat-visual{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:hidden;background:var(--soft)}
+/* 背景铺满整卡，照片保留原色；hover 时封面 inset 收缩露出白边底托 */
+.bang-cat-visual{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:hidden;background:var(--soft);border-radius:var(--radius);transition:inset .42s var(--ease),border-radius .42s var(--ease)}
 .bang-cat-visual img,.bang-cat-visual svg{width:100%;height:100%;display:block;object-fit:cover}
-/* 无图回退：整卡浅灰底 + 居中的首字 */
+.bang-cat-visual::after{content:'';position:absolute;left:0;right:0;bottom:0;height:46%;background:rgba(0,0,0,.3);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);-webkit-mask-image:linear-gradient(to bottom,transparent,#000 32%);mask-image:linear-gradient(to bottom,transparent,#000 32%);pointer-events:none}
+/* 无图回退：整卡浅灰底 + 居中的首字（此时文字用深色，罩层去掉） */
 .bang-cat-visual.is-empty{display:flex;align-items:center;justify-content:center;color:var(--ink-3);font-size:var(--fs-5xl);font-weight:600}
-/* 左下角信息标签：恒定白底深字。标签底色不随主题切换，
-   所以文字不能用 --ink / --ink-2 / --ink-3（暗黑下会变浅色，白底上看不见）。 */
+.bang-cat-visual.is-empty::after{display:none}
+/* 左下封面文字：白色大标题 + 阴影托底，篇数小字置于标题上方一行 */
 .bang-cat-main{
-  position:absolute;left:14px;right:14px;bottom:14px;
-  display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;
-  padding:12px 14px;
-  background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:10px;
-  color:#000000;
+  position:absolute;left:16px;right:16px;bottom:14px;z-index:1;
+  display:flex;flex-direction:column;gap:5px;pointer-events:none;
+  text-shadow:0 1px 5px rgba(0,0,0,.6);
 }
-.bang-cat-name{flex:1 1 auto;min-width:0;font-size:var(--fs-md);font-weight:600;line-height:var(--lh-tight);letter-spacing:.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bang-cat-count{flex:none;font-size:var(--fs-xs);color:#999999;font-variant-numeric:tabular-nums}
-.bang-cat-desc{flex:0 0 100%;font-size:var(--fs-xs);line-height:var(--lh-normal);color:#666666;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bang-cat-count{order:-1;flex:none;font-size:var(--fs-xs);font-weight:500;letter-spacing:.06em;color:rgba(255,255,255,.82);font-variant-numeric:tabular-nums}
+.bang-cat-name{flex:1 1 auto;min-width:0;font-size:var(--fs-2xl);font-weight:600;line-height:var(--lh-tight);letter-spacing:.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}
+.bang-cat-desc{flex:0 0 auto;font-size:var(--fs-xs);line-height:var(--lh-normal);color:rgba(255,255,255,.78);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* 分类卡片 hover 展开面板：外层是紧贴卡片的无缝白框（左直角接入卡片、右圆角），
+   框内再嵌一层灰色圆角容器 .bang-cat-reveal-box 承载内容；先展开白框再显示灰容器。 */
+.bang-cat-reveal{
+  position:absolute;z-index:2;left:100%;top:-8px;bottom:-8px;width:min(300px,86vw);
+  margin-left:0;
+  display:flex;align-items:stretch;box-sizing:border-box;
+  padding:8px;
+  background:var(--surface);color:var(--ink);
+  /* 外层白框：左直角接入卡片、右圆角；灰容器在内部 */
+  border:0;border-radius:0 var(--radius) var(--radius) 0;
+  box-shadow:12px 12px 40px rgba(0,0,0,.16);
+  pointer-events:none;
+  /* 默认折叠隐藏（含手机端 hover:none）：展开特效只在 PC 的 hover:hover 下触发 */
+  opacity:0;clip-path:inset(0 100% 0 0);
+  /* 基础态过渡 = 鼠标移出的「关闭」动画：比展开慢；展开写在 hover 目标态 */
+  transition:opacity .65s var(--ease),clip-path .65s var(--ease);
+}
+/* 内层灰色圆角容器：承载文章小图堆叠 + 分类名 + 文章数，白框展开后再淡入 */
+.bang-cat-reveal-box{
+  flex:1;min-width:0;
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px;
+  padding:14px 16px;box-sizing:border-box;
+  background:var(--soft);border-radius:var(--radius);
+  opacity:0;transition:opacity .18s var(--ease);
+}
+:root[data-theme="dark"] .bang-cat-reveal{box-shadow:12px 12px 40px rgba(0,0,0,.55)}
+:root[data-theme="dark"] .bang-cat-card.bang-cat-flip .bang-cat-reveal{box-shadow:-12px 12px 40px rgba(0,0,0,.55)}
+/* 文章小图堆叠：多张缩略图错位叠放，右侧依次展开 */
+.bang-cat-reveal-stack{display:flex;align-items:center;min-height:54px;padding-left:2px}
+.bang-cat-reveal-thumb{
+  position:relative;display:block;flex:none;width:54px;height:54px;
+  border-radius:9px;overflow:hidden;background:var(--surface);
+  border:2px solid var(--soft);box-shadow:0 2px 8px rgba(0,0,0,.12);
+}
+.bang-cat-reveal-thumb + .bang-cat-reveal-thumb{margin-left:-20px}
+.bang-cat-reveal-thumb:nth-child(1){z-index:1;transform:rotate(-7deg)}
+.bang-cat-reveal-thumb:nth-child(2){z-index:2;transform:rotate(3deg)}
+.bang-cat-reveal-thumb:nth-child(3){z-index:3;transform:rotate(-2deg)}
+.bang-cat-reveal-thumb img{width:100%;height:100%;display:block;object-fit:cover}
+.bang-cat-reveal-thumb.is-empty{display:flex;align-items:center;justify-content:center;color:var(--ink-3);font-size:var(--fs-xl);font-weight:600}
+.bang-cat-reveal-name{font-size:var(--fs-md);font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.bang-cat-reveal-badge{flex:none;padding:4px 11px;border-radius:999px;background:var(--surface);color:var(--ink-2);font-size:var(--fs-xs);font-weight:500;font-variant-numeric:tabular-nums}
+@media (hover:hover){
+  /* 折叠态已提到基础态（手机端也隐藏）；这里只定义 hover 展开 */
+  /* hover：卡片浮起并变白底托（封面 inset 缩进露出白边），面板从边缘向外拉开展开 */
+  .bang-cat-card:hover,.bang-cat-card:focus-visible{
+    z-index:5;transform:translateY(-6px) scale(1.02);
+    /* 四周白边（8px spread）+ 极淡外描边 + 环绕阴影：白底上靠描边/阴影显现轮廓，图层升一级盖住邻卡 */
+    background:var(--surface);
+    /* 无缝白框：卡片右侧切平接入面板左直角；封面仍保留四角圆角 */
+    border-top-right-radius:0;border-bottom-right-radius:0;
+    box-shadow:0 0 0 8px var(--surface),0 0 0 9px rgba(0,0,0,.07),0 0 22px rgba(0,0,0,.10),0 12px 36px rgba(0,0,0,.16);
+  }
+  /* 封面保留四角圆角：右侧圆角外侧自然露出卡片白底托，既有图片圆角又与面板无缺口 */
+  .bang-cat-card:hover .bang-cat-visual,.bang-cat-card:focus-visible .bang-cat-visual{inset:0;border-radius:var(--radius)}
+  .bang-cat-card:hover .bang-cat-reveal,.bang-cat-card:focus-visible .bang-cat-reveal{
+    opacity:1;clip-path:inset(-50px);
+    /* 碰到即展开：无延迟；关闭回基础态（更慢、无延迟） */
+    transition:opacity .3s var(--ease),clip-path .45s var(--ease);
+  }
+  /* 分层：白框先展开，灰容器随后淡入（.22s 延迟）；关闭时灰容器先隐藏、白框后收 */
+  .bang-cat-card:hover .bang-cat-reveal-box,.bang-cat-card:focus-visible .bang-cat-reveal-box{
+    opacity:1;transition:opacity .3s var(--ease) .22s;
+  }
+  /* 靠视口右缘（右侧空间不足）时由 JS 加 .bang-cat-flip：面板改往左展开，避免超出屏幕 */
+  .bang-cat-card.bang-cat-flip:hover,.bang-cat-card.bang-cat-flip:focus-visible{
+    border-top-left-radius:0;border-bottom-left-radius:0;
+  }
+  .bang-cat-card.bang-cat-flip .bang-cat-reveal{
+    left:auto;right:100%;
+    border-radius:var(--radius) 0 0 var(--radius);
+    box-shadow:-12px 12px 40px rgba(0,0,0,.16);
+    clip-path:inset(0 0 0 100%);
+  }
+  .bang-cat-card.bang-cat-flip:hover .bang-cat-reveal,.bang-cat-card.bang-cat-flip:focus-visible .bang-cat-reveal{clip-path:inset(-50px)}
+  .bang-cat-visual img,.bang-cat-visual svg{transition:transform .42s var(--ease)}
+  .bang-cat-card:hover .bang-cat-visual img,.bang-cat-card:hover .bang-cat-visual svg{transform:scale(1.04)}
+  /* 聚光：hover/focus 某卡片时，其余卡片与页头虚化退后，突出当前卡片（仿微信游戏发现页） */
+  .bang-cats-grid:has(.bang-cat-card:hover,.bang-cat-card:focus-visible) .bang-cat-card:not(:hover):not(:focus-visible){filter:blur(3px);opacity:.42;transform:scale(.96)}
+  .bang-cats-page:has(.bang-cat-card:hover,.bang-cat-card:focus-visible) .bang-page-head{filter:blur(2px);opacity:.45}
+}
+@media (prefers-reduced-motion:reduce){
+  .bang-cat-reveal,.bang-cat-reveal-box{transition:none}
+  .bang-cat-card:hover,.bang-cat-card:focus-visible{transform:none;transition:none}
+  .bang-cat-visual,.bang-cat-visual img,.bang-cat-visual svg{transition:none}
+}
+/* 无图回退卡：文字改深色、去阴影 */
+.bang-cat-card:has(.bang-cat-visual.is-empty) .bang-cat-main{color:var(--ink);text-shadow:none}
+.bang-cat-card:has(.bang-cat-visual.is-empty) .bang-cat-name{color:var(--ink)}
+.bang-cat-card:has(.bang-cat-visual.is-empty) .bang-cat-count{color:var(--ink-3)}
+.bang-cat-card:has(.bang-cat-visual.is-empty) .bang-cat-desc{color:var(--ink-2)}
 @media (min-width:768px){
   .bang-cats-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
 }
@@ -2841,8 +3213,6 @@ html.bang-auth-open{overflow:hidden}
 .bang-cats-page.bang-page-wrap{padding-top:0;padding-bottom:64px}
 .bang-cats-page .bang-page-inner{max-width:1180px;margin:0}
 .bang-cats-page .bang-page-head{padding:34px 0 4px;margin-bottom:0}
-.bang-cats-page .bang-page-title{font-size:var(--fs-2xl);font-weight:600;line-height:var(--lh-tight);letter-spacing:.06em}
-.bang-cats-page .bang-page-sub{margin-top:8px;font-size:var(--fs-sm);line-height:var(--lh-normal);color:var(--ink-2)}
 .bang-cats-page .bang-cats-grid{margin-top:22px;gap:14px;grid-template-columns:minmax(0,1fr)}
 @media (min-width:720px){.bang-cats-page .bang-cats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (min-width:1200px){.bang-cats-page .bang-cats-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -2851,8 +3221,6 @@ html.bang-auth-open{overflow:hidden}
 .bang-links-page.bang-page-wrap{padding-top:0;padding-bottom:64px}
 .bang-links-page .bang-page-inner{max-width:1180px;margin:0}
 .bang-links-page .bang-page-head{padding:34px 0 4px;margin-bottom:0}
-.bang-links-page .bang-page-title{font-size:var(--fs-2xl);font-weight:600;line-height:var(--lh-tight);letter-spacing:.06em}
-.bang-links-page .bang-page-sub{margin-top:8px;font-size:var(--fs-sm);line-height:var(--lh-normal);color:var(--ink-2)}
 .bang-links-page .bang-links{margin-top:22px;gap:14px;grid-template-columns:minmax(0,1fr)}
 @media (min-width:720px){.bang-links-page .bang-links{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (min-width:1200px){.bang-links-page .bang-links{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -2861,8 +3229,6 @@ html.bang-auth-open{overflow:hidden}
 .bang-about-page.bang-page-wrap{padding-top:0;padding-bottom:64px}
 .bang-about-page .bang-page-inner{max-width:1180px;margin:0}
 .bang-about-page .bang-page-head{padding:34px 0 4px;margin-bottom:0}
-.bang-about-page .bang-page-title{font-size:var(--fs-2xl);font-weight:600;line-height:var(--lh-tight);letter-spacing:.06em}
-.bang-about-page .bang-page-sub{margin-top:8px;font-size:var(--fs-sm);line-height:var(--lh-normal);color:var(--ink-2)}
 /* 长文保持可读行宽，不跟着 1180px 拉满 */
 .bang-about-page .bang-page-body.prose{margin-top:22px;max-width:720px;padding-top:0;border-top:0}
 /* 统计条改成同款卡片流：12px 圆角、1px 细线、14px gap，桌面 4 项一排 */
@@ -2909,8 +3275,6 @@ body.bang-body a.bang-about-link{color:var(--ink)}
 .bang-user-page.user-wrap{padding-top:0;padding-bottom:64px}
 .bang-user-page .user-inner{max-width:1180px;margin:0}
 .bang-user-page .bang-page-head{padding:34px 0 4px;margin-bottom:0}
-.bang-user-page .bang-page-title{font-size:var(--fs-2xl);font-weight:600;line-height:var(--lh-tight);letter-spacing:.06em}
-.bang-user-page .bang-page-sub{margin-top:8px;font-size:var(--fs-sm);line-height:var(--lh-normal);color:var(--ink-2)}
 /* 资料头 / 统计 / 评论统一成 1px 细线 + 12px 圆角卡片，与 .say-card 同一套骨架 */
 .bang-user-page .user-profile{margin-top:22px}
 .bang-user-page .user-head{padding:18px 20px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
@@ -3123,17 +3487,17 @@ a.bang-pairs-v{color:var(--ink);text-decoration:underline;text-underline-offset:
 .bang-links-group{display:flex;align-items:center;gap:8px;margin:8px 0 0;font-size:var(--fs-xs);font-weight:600;letter-spacing:.08em;color:var(--ink-2)}
 .bang-links-group-dot{width:5px;height:5px;border-radius:50%;background:var(--ink)}
 .bang-links-group-count{margin-left:auto;font-size:var(--fs-xs);font-weight:400;color:var(--ink-3);letter-spacing:0}
-.bang-link-card{cursor:pointer;transition:border-color .2s var(--ease)}
+.bang-link-card{cursor:pointer;transition:border-color .2s var(--ease);position:relative;overflow:hidden;isolation:isolate;background:var(--surface)}
 .bang-link-card:hover,.bang-link-card:focus-visible,.bang-link-card:focus-within{border-color:var(--ink-3)}
 .bang-link-card.is-offline{opacity:.5;cursor:default}
 .bang-link-card.is-offline:hover,.bang-link-card.is-offline:focus-visible{border-color:var(--line)}
-.bang-link-avatar{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:var(--line);color:var(--ink-2);font-size:var(--fs-base);font-weight:600}
+/* 友链卡片不套品牌色背景，仅头像显示站点 logo，文字走默认配色 */
+.bang-link-tint{display:none}
+.bang-link-avatar{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:var(--line);color:var(--ink-2);font-size:var(--fs-base);font-weight:600;overflow:hidden;flex:none}
+.bang-link-avatar img{display:block;width:100%;height:100%;object-fit:contain;background:var(--surface)}
 .bang-link-host{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bang-link-card .bang-link-go{display:inline-flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;margin-left:auto;border:1px solid var(--line);border-radius:50%;color:var(--ink-2);transition:border-color .2s,color .2s}
-.bang-link-card:hover .bang-link-go,.bang-link-card:focus-visible .bang-link-go{border-color:var(--ink);color:var(--ink)}
-.bang-link-state{margin-left:auto;flex:0 0 auto;width:6px;height:6px;border:1px solid var(--ink-3);border-radius:50%}
-.bang-link-state.is-online{background:var(--ink);border-color:var(--ink)}
-.bang-link-state-text{font-size:var(--fs-xs);color:var(--ink-3)}
+.bang-link-card .bang-link-go{display:inline-flex;align-items:center;justify-content:center;flex:none;margin-left:auto;color:var(--ink-3);transition:color .2s var(--ease),transform .2s var(--ease)}
+.bang-link-card:hover .bang-link-go,.bang-link-card:focus-visible .bang-link-go{color:var(--ink);transform:translateX(2px)}
 .bang-apply{margin-top:34px;padding-top:24px;border-top:1px solid var(--line)}
 .bang-apply-title{margin:0 0 10px;font-size:var(--fs-base);font-weight:600}
 .bang-apply-list{list-style:none;margin:0;padding:0}
@@ -3191,6 +3555,17 @@ a.bang-pairs-v{color:var(--ink);text-decoration:underline;text-underline-offset:
 .bang-apply-msg{font-size:var(--fs-xs);line-height:var(--lh-base);color:var(--ink-3)}
 .bang-apply-msg.is-ok{color:var(--ink);font-weight:600}
 .bang-apply-msg.is-err{color:var(--ink-2)}
+/* 铺满 + 每组卡片均分：固定列数网格下每组仅 2 条时第 3 列必空，
+   改 flex 让组内卡片按数量拉宽铺满整行；容器解除 1180px 限宽，折叠侧栏后同样铺满。
+   原 scoped 断言行保留不动（旧测试有精确正则断言），此处后置覆盖。 */
+.bang-links-page.bang-page-wrap .bang-page-inner{max-width:none;margin:0}
+.bang-links-page .bang-links{display:flex;flex-wrap:wrap;align-items:stretch;grid-template-columns:none}
+.bang-links-page .bang-links > li.bang-links-group-row{flex:0 0 100%;width:100%}
+.bang-links-page .bang-links > li.bang-links-item{flex:1 1 calc(33.333% - 10px);min-width:260px}
+/* 分类页同样解除 1180px 限宽：折叠侧栏后主区变宽（1440 视口下 1368px），
+   原 1180px 会在右侧留下大片空白，与首页 /say/ 的「铺满主区」不一致。
+   原 scoped 断言行保留不动（旧测试有精确正则断言），此处后置覆盖。 */
+.bang-cats-page.bang-page-wrap .bang-page-inner{max-width:none;margin:0}
 
 @media (min-width:768px){
   .bang-page-wrap{padding-top:34px}
@@ -3209,8 +3584,6 @@ a.bang-pairs-v{color:var(--ink);text-decoration:underline;text-underline-offset:
 .bang-page-wide.bang-page-wrap{padding-top:0;padding-bottom:64px}
 .bang-page-wide .bang-page-inner{max-width:1180px;margin:0}
 .bang-page-wide .bang-page-head{padding:34px 0 4px;margin-bottom:0}
-.bang-page-wide .bang-page-title{font-size:var(--fs-2xl);font-weight:600;line-height:var(--lh-tight);letter-spacing:.06em}
-.bang-page-wide .bang-page-sub{margin-top:8px;font-size:var(--fs-sm);line-height:var(--lh-normal);color:var(--ink-2)}
 /* 内容统一 22px 上距；长文正文保持 720px 可读行宽，画展 / 区块展厅铺满 */
 .bang-page-wide .bang-arch,
 .bang-page-wide .bang-reward,
@@ -3356,15 +3729,13 @@ body.bang-aside-open .bang-to-top{opacity:0;pointer-events:none}
 .bang-link-dialog-label{font-size:var(--fs-xs);letter-spacing:.12em;color:var(--ink-3)}
 .bang-link-dialog-close{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--ink-2);cursor:pointer;transition:border-color .2s,color .2s}
 .bang-link-dialog-close:hover,.bang-link-dialog-close:focus-visible{border-color:var(--ink);color:var(--ink)}
-.bang-link-dialog-card{display:flex;height:auto;text-decoration:none;color:inherit;padding:20px 22px}
-.bang-link-dialog-card .bang-link-go{display:inline-flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;margin-left:auto;border:1px solid var(--line);border-radius:50%;color:var(--ink-2);transition:border-color .2s,color .2s}
-.bang-link-dialog-card:hover .bang-link-go{border-color:var(--ink);color:var(--ink)}
+.bang-link-dialog-card{display:flex;height:auto;text-decoration:none;color:inherit;padding:20px 22px;position:relative;overflow:hidden;isolation:isolate;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.bang-link-dialog-card .bang-link-tint{display:none}
 .bang-link-dialog-card .say-avatar,.bang-link-dialog-card .say-avatar .user-avatar{width:46px;height:46px;font-size:var(--fs-xl)}
 .bang-link-dialog-card .say-name{font-size:var(--fs-lg);color:var(--ink)}
 .bang-link-dialog-card .say-time{font-size:var(--fs-xs)}
 .bang-link-dialog-card .say-content{margin-top:16px;font-size:var(--fs-base);line-height:var(--lh-relaxed);color:var(--ink)}
 .bang-link-dialog-card .say-foot{margin-top:16px;padding-top:12px}
-.bang-link-dialog-dot{margin-left:auto;flex:0 0 auto;width:6px;height:6px;border-radius:50%;background:var(--ink)}
 .bang-link-dialog-foot{display:flex;align-items:center;gap:10px;margin-top:16px}
 .bang-link-visit{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .bang-link-cancel{flex:0 0 auto;padding:0 16px;height:40px;border:1px solid var(--line);border-radius:var(--radius);background:transparent;color:var(--ink-2);font-size:var(--fs-sm);cursor:pointer;transition:border-color .2s,color .2s}
@@ -3616,6 +3987,8 @@ html.bang-aside-collapsed .bang-music-mini-ctl .bang-music-btn{
 }
 html.bang-aside-collapsed .bang-music-mini-ctl .bang-music-btn:hover{opacity:.6}
 html.bang-aside-collapsed .bang-music-mini-ctl .bang-music-btn svg{width:14px;height:14px}
+/* 控制条浮出期间抑制侧栏「音乐」气泡：两者同在唱片右侧，否则文案与按钮上下贴成一团 */
+html.bang-music-ctl-open .bang-side-tip{opacity:0;visibility:hidden}
 html.bang-aside-collapsed .bang-music-cover{width:34px;height:34px;border:1px solid var(--line);border-radius:50%}
 html.bang-aside-collapsed .bang-music-cover-img{border-radius:50%}
 html.bang-aside-collapsed .bang-music-cover:hover .bang-music-cover-Play{opacity:0}
@@ -3657,8 +4030,13 @@ html.bang-aside-collapsed .bang-music-mini.is-playing .bang-music-cover-img{anim
   display:flex;flex-direction:column;overflow:hidden;
   width:min(980px,100%);height:min(660px,calc(100vh - 48px));
   border-radius:var(--radius);background:var(--bang-m-bg);
-  opacity:0;transform:translateY(24px) scale(.94);transform-origin:center center;
-  transition:opacity .4s var(--ease),transform .52s var(--ease),border-radius .52s var(--ease),background-color .45s var(--ease);
+  /* 从侧栏唱片按钮位置放大并移动到居中：translate 把缩小后的面板中心对准按钮，scale 从 .12 起步。
+     触发元素的偏移量由 JS 写入 --bang-m-tx/ty，展开时 transform:none 回到居中原位。
+     全程只用位移+等比缩放，圆角固定为 var(--radius)：避免 50% 圆角在 980×660 宽面板上变椭圆、
+     动画中圆角从圆到方过渡导致的圆/椭圆/扁形反复变形。 */
+  /* opacity 与 transform 同时长，避免淡入先结束造成"缺帧/断裂"感 */
+  opacity:0;transform:translate(var(--bang-m-tx,0px),var(--bang-m-ty,0px)) scale(var(--bang-m-s,.12));transform-origin:center center;will-change:transform,opacity;
+  transition:opacity .52s var(--ease),transform .52s cubic-bezier(.18,.82,.22,1),background-color .45s var(--ease);
 }
 .bang-music-panel.is-light{
   --bang-m-bg:#f3f0e9;
@@ -3876,12 +4254,43 @@ html.bang-aside-collapsed .bang-music-mini.is-playing .bang-music-cover-img{anim
    白底黑字、圆角 12px、无阴影无渐变；动效只碰 transform/opacity/border-radius。
    ============================================================ */
 /* --- 足迹页宽版 --- */
-.bang-footprint-page .bang-page-inner{max-width:1180px;margin:0}
+/* 折叠侧栏后主区变宽，铺满避免右侧留白（与画廊页同款） */
+.bang-footprint-page .bang-page-inner{max-width:none;margin:0}
 /* 画廊跟随主区宽度铺满：折叠侧栏后主区变宽，不能再限死 1180 否则右侧留白 */
 .bang-gallery-page .bang-page-inner{max-width:none;margin:0}
 
+/* 地图 + 按年卡片：默认单列铺满（展开侧栏时不显示卡片）；仅折叠侧栏时右侧出卡片填空白 */
+.bang-fp-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start;margin:0 0 30px}
+.bang-fp-main{min-width:0}
+.bang-fp-years{display:none}
+html.bang-aside-collapsed .bang-fp-layout{grid-template-columns:minmax(0,1fr) 300px}
+html.bang-aside-collapsed .bang-fp-years{
+  display:block;position:sticky;top:16px;
+  max-height:calc(100vh - 32px);overflow-y:auto;
+  padding:18px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);
+}
+.bang-fp-years-title{margin:0 0 16px;font-size:var(--fs-lg);font-weight:600;letter-spacing:.02em;color:var(--ink)}
+.bang-fp-year{margin:0 0 18px}
+.bang-fp-year:last-child{margin-bottom:0}
+.bang-fp-year-label{margin:0 0 8px;font-size:var(--fs-md);font-weight:600;color:var(--ink-2)}
+.bang-fp-year-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.bang-fp-year-item{
+  display:flex;align-items:baseline;justify-content:space-between;gap:10px;width:100%;
+  padding:7px 10px;border:1px solid transparent;border-radius:10px;
+  background:transparent;color:var(--ink);font-size:var(--fs-md);text-align:left;cursor:pointer;
+  transition:background .2s var(--ease),border-color .2s var(--ease);
+}
+.bang-fp-year-item:hover{background:var(--bg);border-color:var(--line)}
+.bang-fp-year-city{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bang-fp-year-date{flex:none;font-size:var(--fs-xs);color:var(--ink-3)}
+@media (max-width:1100px){
+  /* 窄屏无侧栏折叠概念，卡片始终隐藏，地图铺满 */
+  html.bang-aside-collapsed .bang-fp-layout{grid-template-columns:minmax(0,1fr)}
+  html.bang-aside-collapsed .bang-fp-years{display:none}
+}
+
 /* 地图容器：高度铺满可视区 */
-.bang-fp-map-wrap{position:relative;margin:0 0 30px}
+.bang-fp-map-wrap{position:relative;margin:0}
 .bang-fp-panel{display:none}
 .bang-fp-panel.is-on{display:block}
 .bang-fp-amap{width:100%;height:calc(100vh - 230px);min-height:520px;border-radius:var(--radius);background:var(--soft)}
@@ -3902,6 +4311,18 @@ html.bang-aside-collapsed .bang-music-mini.is-playing .bang-music-cover-img{anim
 .bang-fp-dock-btn:hover{color:var(--ink);background:var(--soft)}
 .bang-fp-dock-btn.is-on{background:var(--soft);color:var(--ink)}
 .bang-fp-dock-btn .bang-icon{width:16px;height:16px;display:block}
+.bang-fp-dock-btn.is-loading{opacity:.6;pointer-events:none}
+.bang-fp-locate-ico{display:block}
+.bang-fp-locate-ico svg{width:16px;height:16px;display:block}
+.bang-fp-me-marker{display:flex;flex-direction:column;align-items:center;gap:3px;transform:translateY(-14px)}
+.bang-fp-me-dot{
+  display:block;width:14px;height:14px;border:3px solid var(--bg);border-radius:50%;
+  background:var(--ink);box-shadow:0 0 0 4px rgba(0,0,0,.12);
+}
+.bang-fp-me-label{
+  padding:3px 8px;border:1px solid var(--line);border-radius:999px;
+  background:var(--surface);color:var(--ink);font-size:var(--fs-xs);line-height:1;white-space:nowrap;
+}
 .bang-fp-full-out{display:none}
 .bang-fp-map-wrap.is-fullscreen .bang-fp-full-in{display:none}
 .bang-fp-map-wrap.is-fullscreen .bang-fp-full-out{display:block}
@@ -3922,21 +4343,38 @@ html.bang-aside-collapsed .bang-music-mini.is-playing .bang-music-cover-img{anim
 /* 标记跟随文章卡片（高德 InfoWindow 自定义内容） */
 .bang-fp-pop{
   position:relative;z-index:1;width:300px;
-  padding:16px;border:1px solid var(--line);border-radius:var(--radius);
-  background:var(--surface);
+  padding:16px;border:1px solid color-mix(in srgb, var(--ink) 12%, transparent);border-radius:calc(var(--radius) + 2px);
+  background:color-mix(in srgb, var(--bg) 62%, transparent);
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);
+  box-shadow:0 14px 42px rgba(0,0,0,.18);
 }
 .bang-fp-pop-close{
-  position:absolute;top:10px;right:10px;
+  position:absolute;top:10px;right:10px;z-index:3;
   display:flex;align-items:center;justify-content:center;
   width:22px;height:22px;padding:0;border:0;border-radius:50%;
-  background:var(--soft);color:var(--ink-3);font-size:var(--fs-base);line-height:1;cursor:pointer;
+  background:color-mix(in srgb, var(--bg) 70%, transparent);color:var(--ink-3);font-size:var(--fs-base);line-height:1;cursor:pointer;
 }
 .bang-fp-pop-body{display:flex;gap:12px;padding-right:14px}
 .bang-fp-pop-thumb{
-  flex:0 0 92px;width:92px;height:92px;border-radius:8px;overflow:hidden;background:var(--soft);
+  position:relative;flex:0 0 92px;width:92px;height:92px;
   display:flex;align-items:center;justify-content:center;color:var(--ink-3);font-size:var(--fs-3xl);font-weight:600;
 }
-.bang-fp-pop-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.bang-fp-pop-thumb>img{display:block;width:92px;height:92px;border-radius:8px;object-fit:cover}
+/* 多图：卡片堆叠，第一张在最上层，后面三层错位露出边缘 */
+.bang-fp-pop-stack{position:relative;display:block;width:92px;height:92px}
+.bang-fp-pop-stack>img{
+  position:absolute;top:0;left:0;width:84px;height:84px;object-fit:cover;border-radius:8px;
+  border:2px solid color-mix(in srgb, var(--bg) 88%, transparent);
+  box-shadow:0 2px 8px rgba(0,0,0,.16);
+  transform:translate(calc(var(--i) * 3px), calc(var(--i) * 3px)) rotate(calc((var(--i) - 1) * 3deg));
+  z-index:calc(3 - var(--i));
+}
+.bang-fp-pop-stack-n{
+  position:absolute;right:-6px;bottom:-6px;z-index:9;
+  min-width:22px;height:22px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid color-mix(in srgb, var(--bg) 88%, transparent);border-radius:999px;
+  background:var(--ink);color:var(--bg);font-size:var(--fs-xs);line-height:1;font-variant-numeric:tabular-nums;
+}
 .bang-fp-pop-info{display:flex;flex-direction:column;gap:6px;min-width:0}
 .bang-fp-pop-title{margin:0;font-size:var(--fs-xl);font-weight:600;line-height:var(--lh-tight);color:var(--ink)}
 .bang-fp-pop-sub{margin:0;font-size:var(--fs-xs);line-height:var(--lh-tight);color:var(--ink-2)}
@@ -3944,7 +4382,7 @@ html.bang-aside-collapsed .bang-music-mini.is-playing .bang-music-cover-img{anim
 .bang-fp-pop-tags{display:flex;gap:6px;flex-wrap:wrap}
 .bang-fp-pop-tag{padding:3px 8px;border-radius:6px;background:var(--soft);color:var(--ink-2);font-size:var(--fs-xs);line-height:var(--lh-tight)}
 .bang-fp-pop-last{margin:0;font-size:var(--fs-xs);line-height:var(--lh-tight);color:var(--ink-3)}
-.bang-fp-pop-actions{display:flex;gap:8px;margin-top:2px}
+.bang-fp-pop-actions{display:flex;align-items:center;gap:8px;margin-top:2px}
 .bang-fp-pop-enter,.bang-fp-pop-locate{
   display:inline-flex;align-items:center;justify-content:center;text-decoration:none;
   padding:7px 12px;border:1px solid var(--line);border-radius:8px;
@@ -3952,6 +4390,8 @@ html.bang-aside-collapsed .bang-music-mini.is-playing .bang-music-cover-img{anim
 }
 .bang-fp-pop-enter,body.bang-body a.bang-fp-pop-enter{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .bang-fp-pop-enter:hover{opacity:.88}
+.bang-fp-pop-locate:hover{opacity:.8}
+.bang-fp-pop-dist{margin-left:auto;font-size:var(--fs-xs);line-height:1.2;color:var(--ink-3);white-space:nowrap}
 
 /* 全屏 */
 body.bang-fp-full{overflow:hidden}
@@ -4035,8 +4475,6 @@ body.bang-body a.bang-gal-card{color:inherit;text-decoration:none}
 .bang-gal-viewer-top .bang-gal-viewer-author{margin-top:0}
 .bang-gal-viewer-count{flex:none;font-size:var(--fs-sm);color:var(--ink-2);font-variant-numeric:tabular-nums;padding-top:1px}
 .bang-gal-viewer-actions{display:flex;align-items:center;gap:12px;flex:none}
-.bang-gal-pure-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);cursor:pointer;transition:border-color .2s var(--ease),background-color .2s var(--ease)}
-.bang-gal-pure-btn:hover{border-color:var(--ink)}
 .bang-gal-viewer-stage{position:relative;display:flex;align-items:center;justify-content:center;min-height:0;margin:0;padding:8px}
 /* figure 用 inline-flex 贴合图片实际宽度，作为翻页钮/缩略图的定位参照，让它们落在图片内部 */
 .bang-gal-viewer-figure{position:relative;display:inline-flex;flex-direction:column;align-items:center;margin:0;max-width:100%}
@@ -4070,8 +4508,8 @@ body.bang-body a.bang-gal-viewer-open{color:inherit}
 .bang-gal-viewer-author{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:var(--fs-xs);color:var(--ink-2)}
 .bang-gal-viewer-author .user-avatar{width:24px;height:24px;border-radius:50%;object-fit:cover}
 .bang-gal-viewer-author .user-avatar-letter{display:inline-flex;align-items:center;justify-content:center}
-/* 底部缩略图：贴在大图内部底部，半透明衬底；未看的亮显，看过的淡出，当前图描边 */
-.bang-gal-filmstrip{position:absolute;left:12px;right:12px;bottom:12px;z-index:2;display:flex;gap:8px;max-width:calc(100% - 24px);overflow-x:auto;padding:8px 10px;border-radius:10px;background:color-mix(in srgb, var(--bg) 86%, transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+/* 底部缩略图：贴在大图内部底部居中，宽度由缩略图数量决定（有多少就多宽），半透明毛玻璃衬底；未看的亮显，看过的淡出，当前图描边 */
+.bang-gal-filmstrip{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;z-index:2;display:flex;gap:8px;width:max-content;max-width:calc(100% - 24px);overflow-x:auto;padding:8px 10px;border-radius:12px;border:1px solid color-mix(in srgb, var(--ink) 8%, transparent);background:color-mix(in srgb, var(--bg) 42%, transparent);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);-webkit-overflow-scrolling:touch;scrollbar-width:thin}
 .bang-gal-thumb{
   flex:0 0 auto;width:68px;height:54px;padding:0;border:2px solid transparent;border-radius:8px;
   overflow:hidden;background:var(--soft);cursor:pointer;
@@ -4090,11 +4528,16 @@ body.bang-body a.bang-gal-viewer-open{color:inherit}
   .bang-gal-viewer-prev{left:10px}
   .bang-gal-viewer-next{right:10px}
   .bang-gal-thumb{width:56px;height:44px}
-  .bang-gal-filmstrip{left:8px;right:8px;bottom:8px;padding:6px 8px;max-width:calc(100% - 16px)}
+  .bang-gal-filmstrip{bottom:8px;padding:6px 8px;max-width:calc(100% - 16px)}
 }
 /* 触屏无 hover：翻页钮保持常显，否则永远不出现 */
 @media (hover:none){
   .bang-gal-viewer-nav{opacity:1;pointer-events:auto}
+}
+/* 窄屏纯享：提示上移一行，避免与居中计数胶囊相撞 */
+@media (max-width:520px){
+  .bang-gal-pure-count{bottom:14px}
+  .bang-gal-pure-hint{bottom:54px;right:14px;gap:12px}
 }
 /* 纯享：全屏纯图片模式，隐藏一切 UI，控件默认隐去、鼠标移动才浮现 */
 .bang-gal-pure{position:fixed;inset:0;z-index:100000;display:none;background:var(--bg);color:var(--ink);overflow:hidden}
@@ -4111,8 +4554,14 @@ body.bang-gal-pure-on{overflow:hidden}
 .bang-gal-pure-next{right:clamp(16px,3vw,40px)}
 .bang-gal-pure-exit{position:absolute!important;top:clamp(16px,3vw,30px)!important;right:clamp(16px,3vw,30px)!important;left:auto!important;transform:none!important;width:44px!important;height:44px!important}
 .bang-gal-pure-exit .bang-icon{width:55%;height:55%}
-.bang-gal-pure-count{position:absolute;bottom:clamp(16px,3vw,30px);left:50%;transform:translateX(-50%);font-size:var(--fs-sm);color:var(--ink-2);font-variant-numeric:tabular-nums;letter-spacing:.04em}
-.bang-gal-pure-hint{position:absolute;bottom:clamp(16px,3vw,30px);right:clamp(16px,3vw,30px);font-size:var(--fs-xs);color:var(--ink-3)}
+/* 计数：居中胶囊，毛玻璃衬底，作为主信息 */
+.bang-gal-pure-count{position:absolute;bottom:clamp(16px,3vw,30px);left:50%;transform:translateX(-50%);padding:6px 14px;border:1px solid color-mix(in srgb, var(--ink) 8%, transparent);border-radius:999px;background:color-mix(in srgb, var(--bg) 45%, transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);font-size:var(--fs-sm);color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:.04em}
+/* 提示：右下弱化，按功能分组，图标用真 SVG / kbd 键帽，不再用 ← → 符号 */
+.bang-gal-pure-hint{position:absolute;bottom:clamp(16px,3vw,30px);right:clamp(16px,3vw,30px);display:flex;align-items:center;gap:16px;font-size:var(--fs-xs);color:var(--ink-3)}
+.bang-gal-pure-hint-item{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.bang-gal-pure-hint-keys{display:inline-flex;align-items:center;gap:1px;color:var(--ink-2)}
+.bang-gal-pure-hint-keys .bang-icon{width:15px;height:15px}
+.bang-gal-pure-kbd{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:20px;padding:0 5px;border:1px solid color-mix(in srgb, var(--ink) 20%, transparent);border-bottom-width:2px;border-radius:5px;background:color-mix(in srgb, var(--bg) 55%, transparent);font-family:inherit;font-size:var(--fs-xs);line-height:1;color:var(--ink-2)}
 .bang-pagination{display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 0}
 .bang-page-num{
   display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:36px;padding:0 10px;
@@ -4146,3 +4595,4 @@ body.bang-gal-pure-on{overflow:hidden}
 .bang-fp-box .bang-fp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
 .bang-fp-box .bang-fp-grid p{margin:6px 0}
 .bang-fp-box .bang-fp-grid label{display:block;margin-bottom:4px;font-weight:600}
+

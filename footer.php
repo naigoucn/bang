@@ -18,6 +18,39 @@
 		<input type="search" id="search-input" name="s" placeholder="<?php echo esc_attr( __( '搜索标题或分类', 'bang' ) ); ?>" autocomplete="off" aria-label="<?php echo esc_attr( __( '搜索文章', 'bang' ) ); ?>">
 		<button type="button" class="search-close" data-bang-search-close aria-label="<?php echo esc_attr( __( '关闭', 'bang' ) ); ?>"><?php echo bang_icon( 'x', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput ?></button>
 	</form>
+	<?php
+	/* 猜你想搜：取站点热门标签（按文章数前 8），没有标签则回退到分类名，作为可点关键词 */
+	$bang_hot_terms = array();
+	$bang_hot_tags = get_terms( array( 'taxonomy' => 'post_tag', 'hide_empty' => true, 'orderby' => 'count', 'order' => 'DESC', 'number' => 8 ) );
+	if ( ! is_wp_error( $bang_hot_tags ) && ! empty( $bang_hot_tags ) ) {
+		foreach ( $bang_hot_tags as $bang_t ) { $bang_hot_terms[] = $bang_t->name; }
+	}
+	if ( empty( $bang_hot_terms ) ) {
+		$bang_hot_cats = get_categories( array( 'hide_empty' => true, 'number' => 8, 'orderby' => 'count', 'order' => 'DESC' ) );
+		if ( ! is_wp_error( $bang_hot_cats ) ) {
+			foreach ( $bang_hot_cats as $bang_c ) { $bang_hot_terms[] = $bang_c->name; }
+		}
+	}
+	?>
+	<div class="search-discover" id="search-discover">
+		<?php if ( ! empty( $bang_hot_terms ) ) : ?>
+		<div class="search-discover-group">
+			<div class="search-discover-head"><?php echo esc_html__( '猜你想搜', 'bang' ); ?></div>
+			<div class="search-chips">
+				<?php foreach ( $bang_hot_terms as $bang_kw ) : ?>
+				<button type="button" class="search-chip" data-bang-search-term="<?php echo esc_attr( $bang_kw ); ?>"><?php echo esc_html( $bang_kw ); ?></button>
+				<?php endforeach; ?>
+			</div>
+		</div>
+		<?php endif; ?>
+		<div class="search-discover-group" id="search-history-group" hidden>
+			<div class="search-discover-head">
+				<span><?php echo esc_html__( '历史搜索', 'bang' ); ?></span>
+				<button type="button" class="search-history-clear" data-bang-search-history-clear aria-label="<?php echo esc_attr__( '清空历史搜索', 'bang' ); ?>"><?php echo esc_html__( '清空', 'bang' ); ?></button>
+			</div>
+			<div class="search-chips" id="search-history-chips"></div>
+		</div>
+	</div>
 	<div class="search-results" id="search-results" hidden></div>
 </dialog>
 
@@ -54,22 +87,16 @@
 			<span class="bang-link-dialog-label" id="bang-link-dialog-label"><?php echo esc_html( __( '站点卡片', 'bang' ) ); ?></span>
 			<button class="bang-link-dialog-close" type="button" data-bang-link-close aria-label="<?php echo esc_attr( __( '关闭', 'bang' ) ); ?>"><?php echo bang_icon( 'close', 15 ); // phpcs:ignore WordPress.Security.EscapeOutput ?></button>
 		</div>
-		<a class="say-card bang-link-dialog-card" id="bang-link-dialog-card" data-bang-link-dialog-card href="#" target="_blank" rel="noopener noreferrer">
+		<div class="say-card bang-link-dialog-card" id="bang-link-dialog-card" data-bang-link-dialog-card>
 			<header class="say-card-head">
-				<span class="say-avatar bang-link-avatar" data-bang-link-d-initial aria-hidden="true">?</span>
+				<span class="say-avatar bang-link-avatar" data-bang-link-d-initial aria-hidden="true"><span class="bang-link-d-initial-text">?</span><img class="bang-link-d-icon" alt="" hidden></span>
 				<span class="say-author">
 					<span class="say-name" data-bang-link-d-name></span>
 					<span class="say-time bang-link-host" data-bang-link-d-host></span>
 				</span>
-				<span class="bang-link-go" aria-hidden="true"><?php echo bang_icon( 'external-link', 15 ); // phpcs:ignore WordPress.Security.EscapeOutput ?></span>
 			</header>
 			<div class="say-content" data-bang-link-d-desc hidden></div>
-			<footer class="say-foot">
-				<span class="say-loc" data-bang-link-d-group-row hidden><?php echo bang_kit_icon( 'pin', 13 ); // phpcs:ignore WordPress.Security.EscapeOutput ?><span data-bang-link-d-group></span></span>
-				<span class="bang-link-dialog-dot" aria-hidden="true"></span>
-				<span class="bang-link-state-text"><?php echo esc_html( __( '站点正常', 'bang' ) ); ?></span>
-			</footer>
-		</a>
+		</div>
 		<div class="bang-link-dialog-foot">
 			<a class="bang-page-btn bang-link-visit" id="bang-link-visit" data-bang-link-visit href="#" target="_blank" rel="noopener noreferrer"><?php echo esc_html( __( '访问站点', 'bang' ) ); ?><?php echo bang_icon( 'external-link', 14 ); // phpcs:ignore WordPress.Security.EscapeOutput ?></a>
 			<button class="bang-link-cancel" type="button" data-bang-link-close><?php echo esc_html( __( '再看看', 'bang' ) ); ?></button>

@@ -92,14 +92,17 @@ bang_page_open( __( '友情链接', 'bang' ), $bang_sub, 'bang-links-page' );
 					$bang_host    = bang_link_host( $bang_item['url'] );
 					$bang_initial = bang_link_initial( $bang_item['name'] );
 					$bang_online  = ! $bang_item['offline'];
+					$bang_icon    = ! empty( $bang_item['icon'] ) ? get_template_directory_uri() . '/' . ltrim( $bang_item['icon'], '/' ) : '';
 					?>
 				<li class="bang-links-item" data-bang-group="<?php echo esc_attr( $bang_group ); ?>">
 					<article class="say-card bang-link-card<?php echo $bang_online ? '' : ' is-offline'; ?>"
 						data-bang-link-name="<?php echo esc_attr( $bang_item['name'] ); ?>"
 						data-bang-link-url="<?php echo $bang_online ? esc_url( $bang_item['url'] ) : ''; ?>"
+						data-bang-link-go="<?php echo $bang_online ? esc_url( bang_go_url( $bang_item['url'] ) ) : ''; ?>"
 						data-bang-link-desc="<?php echo esc_attr( $bang_item['desc'] ); ?>"
 						data-bang-link-group="<?php echo esc_attr( $bang_item['group'] ); ?>"
 						data-bang-link-host="<?php echo esc_attr( $bang_host ); ?>"
+						data-bang-link-icon="<?php echo esc_attr( $bang_icon ); ?>"
 						<?php if ( $bang_online ) : ?>
 						role="link" tabindex="0" aria-label="<?php echo esc_attr( sprintf( '查看 %s 的站点卡片', $bang_item['name'] ) ); ?>"
 						<?php else : ?>
@@ -107,23 +110,16 @@ bang_page_open( __( '友情链接', 'bang' ), $bang_sub, 'bang-links-page' );
 						<?php endif; ?>
 					>
 						<header class="say-card-head">
-							<span class="say-avatar bang-link-avatar" aria-hidden="true"><?php echo esc_html( $bang_initial ); ?></span>
+							<span class="say-avatar bang-link-avatar" aria-hidden="true"><?php if ( $bang_icon ) : ?><img src="<?php echo esc_url( $bang_icon ); ?>" alt=""><?php else : ?><?php echo esc_html( $bang_initial ); ?><?php endif; ?></span>
 							<span class="say-author">
 								<span class="say-name"><?php echo esc_html( $bang_item['name'] ); ?></span>
 								<span class="say-time bang-link-host"><?php echo esc_html( $bang_host ); ?></span>
 							</span>
-							<span class="bang-link-go" aria-hidden="true"><?php echo bang_icon( $bang_online ? 'external-link' : 'info', 15 ); // phpcs:ignore WordPress.Security.EscapeOutput ?></span>
+							<span class="bang-link-go" aria-hidden="true"><?php echo bang_icon( $bang_online ? 'arrow-right' : 'info', 15 ); // phpcs:ignore WordPress.Security.EscapeOutput ?></span>
 						</header>
 						<?php if ( $bang_item['desc'] ) : ?>
 						<div class="say-content"><?php echo esc_html( $bang_item['desc'] ); ?></div>
 						<?php endif; ?>
-						<footer class="say-foot">
-							<?php if ( $bang_item['group'] ) : ?>
-							<span class="say-loc"><?php echo bang_kit_icon( 'pin', 13 ) . esc_html( $bang_item['group'] ); // phpcs:ignore WordPress.Security.EscapeOutput ?></span>
-							<?php endif; ?>
-							<span class="bang-link-state<?php echo $bang_online ? ' is-online' : ''; ?>" aria-hidden="true"></span>
-							<span class="bang-link-state-text<?php echo $bang_online ? '' : ' bang-link-off'; ?>"><?php echo esc_html( $bang_online ? __( '站点正常', 'bang' ) : __( '暂不可达', 'bang' ) ); ?></span>
-						</footer>
 					</article>
 				</li>
 				<?php endforeach; ?>

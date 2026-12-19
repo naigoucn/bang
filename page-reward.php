@@ -59,7 +59,7 @@ bang_page_open( $bang_title, $bang_desc, 'bang-reward-page' );
 				<section class="bang-reward-card">
 					<h2 class="bang-reward-card-title"><?php esc_html_e( '链接打赏', 'bang' ); ?></h2>
 					<p class="bang-reward-intro"><?php esc_html_e( '不方便扫码？点下面的按钮前往打赏页面。', 'bang' ); ?></p>
-					<a class="bang-page-btn" href="<?php echo esc_url( $bang_link ); ?>" target="_blank" rel="noopener noreferrer nofollow"><?php echo esc_html( $bang_btn ); ?><?php echo bang_icon( 'external-link', 14 ); // phpcs:ignore WordPress.Security.EscapeOutput ?></a>
+					<a class="bang-page-btn" href="<?php echo esc_url( bang_out_url( $bang_link ) ); ?>" target="_blank" rel="noopener noreferrer nofollow"><?php echo esc_html( $bang_btn ); ?><?php echo bang_icon( 'external-link', 14 ); // phpcs:ignore WordPress.Security.EscapeOutput ?></a>
 				</section>
 				<?php endif; ?>
 			</div>

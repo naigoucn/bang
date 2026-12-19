@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * 页面清单。改 slug / 标题只改这里，侧栏与模板都读它。
  */
 function bang_site_page_defs() {
-	return array(
+	$defs = array(
 		'music'      => array(
 			'title' => __( '音乐', 'bang' ),
 			'text'  => '',
@@ -82,21 +82,52 @@ function bang_site_page_defs() {
 			'text'  => '',
 		),
 	);
+	return $defs;
 }
 
 /**
  * 页面 ID（本请求内缓存，避免侧栏一次渲染查五次）。
+ *
+ * 一次性批量查出所有站点页 ID 并预热 posts 缓存：
+ * 旧实现逐 slug 调 get_page_by_path（每个 2 次 SQL），侧栏 5 个 slug 就 10 次，
+ * 加上 get_permalink 逐页查 posts 又 5 次。这里合并成 1 次查询。
  */
 function bang_site_page_id( $slug, $flush = false ) {
-	static $cache = array();
-	if ( $flush ) {
+	static $cache = null;
+	if ( null === $cache || $flush ) {
 		$cache = array();
+		$slugs = array_keys( bang_site_page_defs() );
+		/* 已下线的页面（trash 逻辑要拿 ID）不在 defs 里，补进查询 */
+		foreach ( array( 'creators', 'ranking' ) as $extra ) {
+			if ( ! in_array( $extra, $slugs, true ) ) {
+				$slugs[] = $extra;
+			}
+		}
+		if ( $slugs ) {
+			global $wpdb;
+			$in   = implode( ',', array_fill( 0, count( $slugs ), '%s' ) );
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT * FROM {$wpdb->posts}
+					 WHERE post_name IN ({$in}) AND post_type = 'page'
+					 AND post_status IN ('publish','draft')
+					 ORDER BY FIELD(post_status,'publish','draft'), ID DESC",
+					$slugs
+				)
+			);
+			if ( $rows ) {
+				foreach ( $rows as $row ) {
+					$name = (string) $row->post_name;
+					if ( ! isset( $cache[ $name ] ) ) {
+						$cache[ $name ] = (int) $row->ID;
+					}
+					/* 预热 posts 缓存：get_permalink() 不再逐页查库 */
+					wp_cache_add( (int) $row->ID, new WP_Post( $row ), 'posts' );
+				}
+			}
+		}
 	}
-	if ( ! array_key_exists( $slug, $cache ) ) {
-		$page           = get_page_by_path( $slug, OBJECT, 'page' );
-		$cache[ $slug ] = $page ? (int) $page->ID : 0;
-	}
-	return $cache[ $slug ];
+	return isset( $cache[ $slug ] ) ? $cache[ $slug ] : 0;
 }
 
 /**
@@ -123,7 +154,7 @@ function bang_site_page_url( $slug ) {
  * 不校验权限——主题换到新站（含演示站）时前台也可能先被打开，页面必须存在。
  */
 function bang_ensure_site_pages() {
-	$ver = '14';
+	$ver = '16';
 	if ( $ver === get_option( 'bang_site_pages_v' ) ) {
 		return;
 	}
@@ -150,7 +181,8 @@ function bang_ensure_site_pages() {
 	/* 已下线的信息页（0.11.28 去掉「创作者们」）：移入回收站而不是硬删，
 	   否则页面会失去 page-{slug}.php 模板，被当成普通页面套上阅读层头部。
 	   回收站里可随时恢复：后台 → 页面 → 回收站。 */
-	foreach ( array( 'creators', 'ranking' ) as $slug ) {
+	$trash = array( 'creators', 'ranking' );
+	foreach ( $trash as $slug ) {
 		$id = bang_site_page_id( $slug );
 		if ( $id ) {
 			wp_trash_post( $id );
@@ -258,33 +290,51 @@ function bang_friend_links() {
 		return $cache;
 	}
 
+	/* 一次性批量取所有友链的分类名，避免逐链接 wp_get_object_terms + get_terms（N+1）。
+	   link_category 是核心链接分类法，直接查关系表按 object_id 分组，取字典序第一条。 */
+	$cat_by_link = array();
+	$link_ids    = array();
+	foreach ( $links as $link ) {
+		$link_ids[] = (int) $link->link_id;
+	}
+	if ( $link_ids ) {
+		global $wpdb;
+		$ids_in = implode( ',', $link_ids );
+		$cat_rows = $wpdb->get_results(
+			"SELECT tr.object_id, t.name FROM {$wpdb->term_relationships} tr
+			 INNER JOIN {$wpdb->term_taxonomy} tt ON tr.term_taxonomy_id = tt.term_taxonomy_id
+			 INNER JOIN {$wpdb->terms} t ON tt.term_id = t.term_id
+			 WHERE tt.taxonomy = 'link_category' AND tr.object_id IN ({$ids_in})
+			 ORDER BY t.name ASC"
+		);
+		if ( $cat_rows ) {
+			foreach ( $cat_rows as $row ) {
+				$lid = (int) $row->object_id;
+				if ( ! isset( $cat_by_link[ $lid ] ) ) {
+					$cat_by_link[ $lid ] = (string) $row->name;
+				}
+			}
+		}
+	}
+
+	/* 站点图标与主色设置只读一次（原实现在循环里反复 get_option） */
+	$icons = get_option( 'bang_link_icons', array() );
+
 	foreach ( $links as $link ) {
 		$url = isset( $link->link_url ) ? trim( (string) $link->link_url ) : '';
 		if ( '' === $url || ! preg_match( '#^https?://#i', $url ) ) {
 			continue;
 		}
 		$name = isset( $link->link_name ) ? trim( (string) $link->link_name ) : '';
-		$cat  = '';
-		/* get_bookmarks() 返回的对象不带 link_category，分类要单独取（前台无 wp_get_link_cats） */
-		$cat_ids = wp_get_object_terms(
-			$link->link_id,
-			'link_category',
-			array( 'fields' => 'ids' )
-		);
-		if ( is_wp_error( $cat_ids ) ) {
-			$cat_ids = array();
-		}
-		$cat_ids = array_filter( array_map( 'absint', (array) $cat_ids ) );
-		if ( $cat_ids ) {
-			$terms = get_terms(
-				array(
-					'taxonomy'   => 'link_category',
-					'include'    => $cat_ids,
-					'hide_empty' => false,
-				)
-			);
-			if ( ! is_wp_error( $terms ) && $terms ) {
-				$cat = (string) $terms[0]->name;
+		$cat  = isset( $cat_by_link[ (int) $link->link_id ] ) ? $cat_by_link[ (int) $link->link_id ] : '';
+		/* 站点图标与主色：本地图标库按 host 匹配，后台新增链接未收录时回退字母头像 */
+		$icon  = '';
+		$color = '';
+		if ( is_array( $icons ) ) {
+			$host_key = preg_replace( '/^www\./i', '', (string) wp_parse_url( $url, PHP_URL_HOST ) );
+			if ( isset( $icons[ $host_key ] ) && is_array( $icons[ $host_key ] ) ) {
+				$icon  = isset( $icons[ $host_key ]['file'] ) ? (string) $icons[ $host_key ]['file'] : '';
+				$color = isset( $icons[ $host_key ]['color'] ) ? (string) $icons[ $host_key ]['color'] : '';
 			}
 		}
 		$cache[] = array(
@@ -293,6 +343,8 @@ function bang_friend_links() {
 			'desc'    => isset( $link->link_description ) ? trim( (string) $link->link_description ) : '',
 			'group'   => $cat,
 			'offline' => ( isset( $link->link_visible ) && 'Y' !== $link->link_visible ) ? 1 : 0,
+			'icon'    => $icon,
+			'color'   => $color,
 		);
 	}
 	return $cache;
@@ -426,6 +478,28 @@ function bang_link_initial( $name ) {
 }
 
 /**
+ * 全站页面头部框架模板：所有前台页面的「标题 + 一句说明」共用这一个出口。
+ *
+ * 字号 / 间距统一由 style.css 的 .bang-page-head / .bang-page-title / .bang-page-sub
+ * 三处框架级规则控制；模板不再各写一套 <header>，避免改一处漏一处。
+ *
+ * @param string $title 页面标题。
+ * @param string $sub   副标题，可空。
+ * @param string $after 头部内额外 HTML（如「返回」链接），调用方须自行转义。
+ */
+function bang_page_head( $title, $sub = '', $after = '' ) {
+	echo '<header class="bang-page-head">';
+	echo '<h1 class="bang-page-title">' . esc_html( $title ) . '</h1>';
+	if ( $sub ) {
+		echo '<p class="bang-page-sub">' . esc_html( $sub ) . '</p>';
+	}
+	if ( $after ) {
+		echo $after; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 由调用方逐字段转义
+	}
+	echo '</header>';
+}
+
+/**
  * 页面外壳开场：标题 + 一句说明。各信息页模板共用。
  */
 function bang_page_open( $title, $sub = '', $extra_class = '' ) {
@@ -433,11 +507,7 @@ function bang_page_open( $title, $sub = '', $extra_class = '' ) {
 	echo '<div id="swup-wrapper">';
 	echo '<main class="wrap bang-page-wrap bang-page-wide' . $class_attr . '" id="main">';
 	echo '<div class="bang-page-inner">';
-	echo '<header class="bang-page-head"><h1 class="bang-page-title">' . esc_html( $title ) . '</h1>';
-	if ( $sub ) {
-		echo '<p class="bang-page-sub">' . esc_html( $sub ) . '</p>';
-	}
-	echo '</header>';
+	bang_page_head( $title, $sub );
 }
 
 /**

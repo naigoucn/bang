@@ -9,6 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+
 /**
  * 内联几何插画。演示内容不依赖外部图片，之后上传特色图会自动覆盖。
  */
@@ -285,7 +286,7 @@ function bang_author_card_html( $post_id = 0 ) {
 		if ( ! $safe_link ) {
 			continue;
 		}
-		$social_html .= '<a class="pc-author-social" href="' . esc_url( $safe_link ) . '"'
+		$social_html .= '<a class="pc-author-social" href="' . esc_url( bang_out_url( $safe_link ) ) . '"'
 			. ' target="_blank" rel="noopener noreferrer"'
 			. ' aria-label="' . esc_attr( $social[1] ) . '" title="' . esc_attr( $social[1] ) . '">'
 			. bang_icon( $social[0], 17 ) . '</a>';
@@ -332,12 +333,15 @@ function bang_toc_html( $post_id ) {
 /**
  * 文章真实图片：特色图优先，其次是挂在本文上的图片附件。
  * 只收真实附件——内联插画不算图片，只有当这里为空时才拿插画兜底。
+ *
+ * 缓存改用对象缓存（wp_cache）：单篇访问走缓存，首页批量访问由
+ * bang_prime_post_images() 一次性预填，避免逐篇 get_attached_media 的 N+1。
  */
 function bang_post_images( $post_id ) {
-	static $cache = array();
 	$post_id = (int) $post_id;
-	if ( isset( $cache[ $post_id ] ) ) {
-		return $cache[ $post_id ];
+	$cached  = wp_cache_get( $post_id, 'bang_post_images' );
+	if ( false !== $cached ) {
+		return $cached;
 	}
 	$ids   = array();
 	$thumb = (int) get_post_thumbnail_id( $post_id );
@@ -350,8 +354,133 @@ function bang_post_images( $post_id ) {
 			$ids[] = $id;
 		}
 	}
-	$cache[ $post_id ] = $ids;
+	wp_cache_set( $post_id, $ids, 'bang_post_images' );
 	return $ids;
+}
+
+/**
+ * 批量预取一批文章的图片 ID，填进 bang_post_images 用的对象缓存。
+ *
+ * 首页/归档一次渲染 30 张卡片 + 5 张幻灯片，逐篇调用 bang_post_images 会触发
+ * 每篇一次 get_attached_media（wp_posts 查附件）+ 每篇一次 postmeta 查询。
+ * 这里把「查附件」合并成一条 IN 查询、「查缩略图 meta」合并成一条 IN 查询，
+ * 其余附件尺寸/路径由 wp_get_attachment_image 走 wp_posts 主键缓存，不再逐条查库。
+ *
+ * @param int[] $post_ids 文章 ID 列表。
+ */
+function bang_prime_post_images( $post_ids ) {
+	$post_ids = array_values( array_unique( array_filter( array_map( 'intval', (array) $post_ids ) ) ) );
+	if ( ! $post_ids ) {
+		return;
+	}
+	/* 已在缓存里的跳过，只查出真正缺的 */
+	$need = array();
+	foreach ( $post_ids as $id ) {
+		if ( false === wp_cache_get( $id, 'bang_post_images' ) ) {
+			$need[] = $id;
+		}
+	}
+	if ( ! $need ) {
+		return;
+	}
+
+	global $wpdb;
+	$in     = implode( ',', $need );
+	$map    = array_fill_keys( $need, array() );
+
+	/* 1) 一次查出这批文章的全部图片附件（取完整行以便顺带预热 posts 缓存），按 post_parent 分组 */
+	$att_rows = $wpdb->get_results(
+		"SELECT * FROM {$wpdb->posts}
+		 WHERE post_parent IN ({$in}) AND post_type = 'attachment'
+		 AND post_mime_type LIKE 'image/%'
+		 ORDER BY menu_order ASC, ID ASC"
+	);
+	$att_ids = array();
+	if ( $att_rows ) {
+		foreach ( $att_rows as $row ) {
+			$pid = (int) $row->post_parent;
+			$aid = (int) $row->ID;
+			$map[ $pid ][] = $aid;
+			$att_ids[]     = $aid;
+			/* 预热 posts 缓存：wp_get_attachment_image() 取附件不再逐条查库 */
+			wp_cache_add( $aid, new WP_Post( $row ), 'posts' );
+		}
+	}
+
+	/* 2) 一次查出这批文章的特色图 _thumbnail_id，插到各组最前（特色图优先） */
+	$thumb_rows = $wpdb->get_results(
+		"SELECT post_id, meta_value FROM {$wpdb->postmeta}
+		 WHERE meta_key = '_thumbnail_id' AND post_id IN ({$in})"
+	);
+	if ( $thumb_rows ) {
+		foreach ( $thumb_rows as $row ) {
+			$pid = (int) $row->post_id;
+			$tid = (int) $row->meta_value;
+			if ( $tid && isset( $map[ $pid ] ) && ! in_array( $tid, $map[ $pid ], true ) ) {
+				array_unshift( $map[ $pid ], $tid );
+			}
+		}
+	}
+
+	/* 3) 预热附件 meta 缓存：wp_get_attachment_image 取尺寸/alt 不再逐条查库 */
+	if ( $att_ids ) {
+		$att_ids = array_values( array_unique( $att_ids ) );
+		update_meta_cache( 'post', $att_ids );
+	}
+
+	/* 4) 写入缓存（含「确实没有图片」的空数组，避免后续再查） */
+	foreach ( $map as $pid => $ids ) {
+		wp_cache_set( $pid, $ids, 'bang_post_images' );
+	}
+}
+
+/**
+ * 批量预热文章本体缓存（posts）。
+ *
+ * 幻灯片用 fields=ids 随机取回 ID，foreach 里 get_post() 会逐篇查 wp_posts。
+ * 这里一次 IN 查询取回完整行写入 posts 缓存，后续 get_post() 直接命中。
+ * 已缓存的文章会跳过，不产生重复查询。
+ *
+ * @param int[] $post_ids 文章 ID 列表。
+ */
+function bang_prime_posts( $post_ids ) {
+	$post_ids = array_values( array_unique( array_filter( array_map( 'intval', (array) $post_ids ) ) ) );
+	if ( ! $post_ids ) {
+		return;
+	}
+	$need = array();
+	foreach ( $post_ids as $id ) {
+		if ( false === wp_cache_get( $id, 'posts' ) ) {
+			$need[] = $id;
+		}
+	}
+	if ( ! $need ) {
+		return;
+	}
+	global $wpdb;
+	$in   = implode( ',', $need );
+	$rows = $wpdb->get_results( "SELECT * FROM {$wpdb->posts} WHERE ID IN ({$in})" );
+	if ( $rows ) {
+		foreach ( $rows as $row ) {
+			wp_cache_add( (int) $row->ID, new WP_Post( $row ), 'posts' );
+		}
+	}
+}
+
+/**
+ * 批量预热文章的分类 / 标签关系缓存。
+ *
+ * 逐篇 get_the_tags() / bang_topic()（内部 get_the_category()）会各查一次
+ * term_relationships。update_object_term_cache() 一次把整批文章的
+ * category / post_tag / post_format 关系写入缓存，且内部会跳过已缓存项。
+ *
+ * @param int[] $post_ids 文章 ID 列表。
+ */
+function bang_prime_post_terms( $post_ids ) {
+	$post_ids = array_values( array_unique( array_filter( array_map( 'intval', (array) $post_ids ) ) ) );
+	if ( $post_ids ) {
+		update_object_term_cache( $post_ids, 'post' );
+	}
 }
 
 /**
@@ -376,8 +505,11 @@ function bang_image_html( $attachment_id, $size, $post_id, $eager = false ) {
 
 /**
  * 卡片 / 详情头图。真实图片优先；一张真实图片都没有时，才退回内联插画。
+ *
+ * $eager 用于首屏 LCP：首张卡片用 loading=eager + fetchpriority=high，
+ * 避免 LCP 图片被懒加载（Lighthouse 会把「加载延迟」直接计入 LCP）。
  */
-function bang_visual( $post_id, $detail = false ) {
+function bang_visual( $post_id, $detail = false, $eager = false ) {
 	$base   = $detail ? 'detail-hero' : 'card-visual';
 	$format = bang_format_key( $post_id );
 	$ids    = bang_post_images( $post_id );
@@ -394,7 +526,7 @@ function bang_visual( $post_id, $detail = false ) {
 	if ( 'aside' === $format && count( $ids ) > 1 ) {
 		$frames = array();
 		foreach ( array_slice( $ids, 0, 3 ) as $id ) {
-			$frames[] = bang_image_html( $id, $detail ? 'full' : 'medium', $post_id, $detail );
+			$frames[] = bang_image_html( $id, $detail ? 'full' : 'medium', $post_id, $detail || $eager );
 		}
 
 		// 卡片仍是三宫格；文章内页改为全宽封面带，自动缓慢横向滚动。
@@ -417,7 +549,7 @@ function bang_visual( $post_id, $detail = false ) {
 			. '<div class="hero-track">' . $slides . '</div></div>';
 	}
 
-	$image = $ids ? bang_image_html( $ids[0], $size, $post_id, $detail ) : '';
+	$image = $ids ? bang_image_html( $ids[0], $size, $post_id, $detail || $eager ) : '';
 	return '<div class="' . esc_attr( $base ) . '">' . ( $image ? $image : bang_art_for( $post_id ) ) . '</div>';
 }
 
@@ -446,6 +578,33 @@ function bang_safe_comment_site( $url ) {
 function bang_go_url( $url ) {
 	/* 手动编码：目标地址本身可能带 ? / & / #，不能让它们混进外层 query */
 	return home_url( '/' ) . '?bang_go=' . rawurlencode( $url );
+}
+
+/**
+ * 全站外链统一入口：站外 http(s) 走 ?bang_go= 中转确认页，站内与非 http(s) 地址原样返回。
+ *
+ * 这样 mailto: / tel: / #锚点 不会被误判成外链，站内链接也不会被当成"离开本站"。
+ * 所有模板/区块输出外链时统一走这里，避免漏改。
+ *
+ * @param string $url 原始地址。
+ * @return string
+ */
+function bang_out_url( $url ) {
+	$url = trim( (string) $url );
+	if ( '' === $url ) {
+		return $url;
+	}
+	$safe = bang_safe_comment_site( $url );
+	if ( ! $safe ) {
+		return $url;
+	}
+	$parts = wp_parse_url( $safe );
+	$home  = wp_parse_url( home_url( '/' ) );
+	if ( ! empty( $parts['host'] ) && ! empty( $home['host'] )
+		&& 0 === strcasecmp( $parts['host'], $home['host'] ) ) {
+		return $safe;
+	}
+	return bang_go_url( $safe );
 }
 
 /**
@@ -481,13 +640,13 @@ function bang_copyright_html( $post_id ) {
 
 	$license = bang_opt( 'copyright_license' );
 	if ( 'by' === $license ) {
-		$license_line = '本文采用 <a href="https://creativecommons.org/licenses/by/4.0/deed.zh-hans" target="_blank" rel="noopener noreferrer nofollow">知识共享 署名 4.0 国际许可协议</a>，转载请保留作者署名与原文链接。';
+		$license_line = '本文采用 <a href="' . esc_url( bang_out_url( 'https://creativecommons.org/licenses/by/4.0/deed.zh-hans' ) ) . '" target="_blank" rel="noopener noreferrer nofollow">知识共享 署名 4.0 国际许可协议</a>，转载请保留作者署名与原文链接。';
 	} elseif ( 'all-rights' === $license ) {
 		$license_line = '版权所有，未经授权不得以任何形式转载、摘编或用于商业用途。';
 	} elseif ( 'none' === $license ) {
 		$license_line = '';
 	} else {
-		$license_line = '本文采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" target="_blank" rel="noopener noreferrer nofollow">知识共享 署名-非商业性使用-相同方式共享 4.0 国际许可协议</a>，转载请保留作者署名与原文链接，且不得用于商业用途。';
+		$license_line = '本文采用 <a href="' . esc_url( bang_out_url( 'https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans' ) ) . '" target="_blank" rel="noopener noreferrer nofollow">知识共享 署名-非商业性使用-相同方式共享 4.0 国际许可协议</a>，转载请保留作者署名与原文链接，且不得用于商业用途。';
 	}
 
 	$note    = trim( (string) bang_opt( 'copyright_note' ) );
@@ -709,59 +868,9 @@ function bang_related_posts_html( $post_id ) {
 }
 
 /**
- * 解析后台「页脚链接分组」配置为按列组织的数组。
- *
- * 配置格式：空行分块，每块第一行是列标题，其余行「链接名 | 链接」。
- * 站内单段路径（/about/）优先走 bang_site_page_url 解析真实 permalink，
- * 外部 http(s) 链接原样保留；命名锚点 / 多段路径退回 home_url。
- *
- * @return array array( array( 'title' => ..., 'items' => array( array( name, url, blank ), ... ) ), ... )
- */
-function bang_footer_link_groups() {
-	$raw = (string) bang_opt( 'footer_links' );
-	if ( '' === trim( $raw ) ) {
-		return array();
-	}
-	$blocks = preg_split( '/\n\s*\n/', $raw );
-	$groups = array();
-	foreach ( (array) $blocks as $block ) {
-		$lines = array_values( array_filter( array_map( 'trim', preg_split( '/\r\n|\r|\n/', $block ) ), 'strlen' ) );
-		if ( ! $lines ) {
-			continue;
-		}
-		$title = array_shift( $lines );
-		$items = array();
-		foreach ( $lines as $line ) {
-			$parts = array_map( 'trim', explode( '|', $line ) );
-			$name  = isset( $parts[0] ) ? $parts[0] : '';
-			$url   = isset( $parts[1] ) ? $parts[1] : '';
-			if ( '' === $name || '' === $url ) {
-				continue;
-			}
-			if ( 0 === strpos( $url, '/' ) ) {
-				$slug = trim( $url, '/' );
-				if ( '' !== $slug && false === strpos( $slug, '/' ) && function_exists( 'bang_site_page_url' ) ) {
-					$url = bang_site_page_url( $slug );
-				} else {
-					$url = home_url( $url );
-				}
-			} elseif ( ! preg_match( '#^https?://#i', $url ) && ! preg_match( '#^(mailto:|tel:|#)#i', $url ) ) {
-				$url = home_url( '/' . ltrim( $url, '/' ) );
-			}
-			$items[] = array( $name, esc_url_raw( $url ), false );
-		}
-		if ( $items ) {
-			$groups[] = array( 'title' => $title, 'items' => $items );
-		}
-	}
-	return $groups;
-}
-
-/**
  * 统一页脚内容：列表页 footer.php 与文章阅读层共用同一份结构。
  *
- * 结构：左侧「精选友链 / 联系我们」→ 右侧后台自定义链接列 → 底部版权 / 徽章 / 备案。
- * 链接列来自后台「页脚链接分组」，不再写死参考站点文案。
+ * 结构：左侧「精选友链 / 联系我们」→ 底部版权 / 备案。
  * 置顶按钮不在这里输出：全站统一走 dock 的置顶，避免重复。
  *
  * @return string
@@ -775,7 +884,7 @@ function bang_footer_content_html() {
 	$friend_html = '';
 	$links       = function_exists( 'bang_friend_links' ) ? bang_friend_links() : array();
 	foreach ( array_slice( $links, 0, 8 ) as $lk ) {
-		$friend_html .= '<a class="bang-foot-chip" href="' . esc_url( $lk['url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $lk['name'] ) . '</a>';
+		$friend_html .= '<a class="bang-foot-chip" href="' . esc_url( bang_out_url( $lk['url'] ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $lk['name'] ) . '</a>';
 	}
 	$friend_html .= '<a class="bang-foot-chip bang-foot-chip--more" href="' . esc_url( bang_site_page_url( 'links' ) ) . '">' . esc_html__( '更多友链', 'bang' ) . '</a>';
 
@@ -793,36 +902,26 @@ function bang_footer_content_html() {
 		if ( '' === $url || ! preg_match( '#^https?://#i', $url ) ) {
 			continue;
 		}
-		$social_html .= '<a class="bang-foot-social" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer" aria-label="' . esc_attr( $def[1] ) . '" title="' . esc_attr( $def[1] ) . '">' . bang_icon( $def[0], 16 ) . '</a>';
+		$social_html .= '<a class="bang-foot-social" href="' . esc_url( bang_out_url( $url ) ) . '" target="_blank" rel="noopener noreferrer" aria-label="' . esc_attr( $def[1] ) . '" title="' . esc_attr( $def[1] ) . '">' . bang_icon( $def[0], 16 ) . '</a>';
 	}
 	$mail = function_exists( 'bang_contact_email' ) ? bang_contact_email() : '';
 	if ( $mail ) {
 		$social_html .= '<a class="bang-foot-social" href="mailto:' . esc_attr( antispambot( $mail ) ) . '" aria-label="' . esc_attr__( '邮箱', 'bang' ) . '" title="' . esc_attr__( '邮箱', 'bang' ) . '">' . bang_icon( 'mail', 16 ) . '</a>';
 	}
 
-	/* 右侧链接列：完全来自后台「页脚链接分组」，用户自定义，不写死任何站点文案 */
-	$cols_html = '';
-	foreach ( bang_footer_link_groups() as $col ) {
-		$cols_html .= '<div class="bang-foot-col"><h3 class="bang-foot-col-title">' . esc_html( $col['title'] ) . '</h3><ul class="bang-foot-col-list">';
-		foreach ( $col['items'] as $item ) {
-			$cols_html .= '<li><a href="' . esc_url( $item[1] ) . '">' . esc_html( $item[0] ) . '</a></li>';
-		}
-		$cols_html .= '</ul></div>';
-	}
-
 	$html  = '<div class="bang-foot-main"><div class="bang-foot-about">';
 	$html .= '<section class="bang-foot-block"><h3 class="bang-foot-title">' . esc_html__( '精选友链', 'bang' ) . '</h3><div class="bang-foot-chips">' . $friend_html . '</div></section>';
 	$html .= '<section class="bang-foot-block"><h3 class="bang-foot-title">' . esc_html__( '联系我们', 'bang' ) . '</h3><div class="bang-foot-socials">' . $social_html . '</div></section>';
-	$html .= '</div>' . ( $cols_html ? '<div class="bang-foot-cols">' . $cols_html . '</div>' : '' ) . '</div>';
+	$html .= '</div></div>';
 	$html .= '<div class="bang-foot-bottom">';
 	/* 备案号一类紧跟版权同一行（红框位置），技术支持文案单独一行 */
 	$beian  = '';
 	if ( $icp ) {
-		$beian .= '<a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">' . esc_html( $icp ) . '</a>';
+		$beian .= '<a href="' . esc_url( bang_out_url( 'https://beian.miit.gov.cn/' ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $icp ) . '</a>';
 	}
 	$police = trim( (string) bang_opt( 'police_icp' ) );
 	if ( $police ) {
-		$beian .= '<a href="https://beian.mps.gov.cn/" target="_blank" rel="noopener noreferrer">' . esc_html( $police ) . '</a>';
+		$beian .= '<a href="' . esc_url( bang_out_url( 'https://beian.mps.gov.cn/' ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $police ) . '</a>';
 	}
 	$html .= '<p class="bang-foot-copy">Copyright &copy; ' . esc_html( $year ) . ' ' . esc_html( $name ) . ( $beian ? '<span class="bang-foot-beian">' . $beian . '</span>' : '' ) . '</p>';
 	$meta  = '';

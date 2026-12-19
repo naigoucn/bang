@@ -1,6 +1,6 @@
 # Bang 主题 · AI SEO 优化指令
 
-使用方法：把本文件全文交给执行助手（AI）作为任务指令。AI 通过下面的接口读取现状、修改站点与文章 SEO，不需要登录 WordPress 后台，也不需要改主题文件。后台「Bang 设置 → AI → SEO Agent 接口」面板里可直接展开复制本指令全文。
+使用方法：把本文件全文交给执行助手（AI）作为任务指令。AI 通过下面的接口读取现状、修改站点与文章 SEO，不需要登录 WordPress 后台，也不需要改主题文件。后台「Bang 设置 → SEO → AI Agent 优化接口」面板里可直接展开复制本指令全文。
 
 ## 安全提示
 
@@ -16,7 +16,7 @@
 
 站点：`<站点域名>`（例如 `https://bang.ink`）
 
-前置条件：后台「Bang 设置 → AI → SEO Agent 接口」必须已开启，并已生成 Token。面板里同时给出本站真实接口地址与本指令全文。
+前置条件：后台「Bang 设置 → SEO → AI Agent 优化接口」必须已开启，并已生成 Token。面板里同时给出本站真实接口地址与本指令全文。
 
 鉴权请求头（三个业务接口都用）：`X-Bang-SEO-Token: <你的 SEO Token>`
 （兼容 `X-Bang-Token` 与 `Authorization: Bearer`，但请使用独立的 SEO Token。）

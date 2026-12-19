@@ -93,7 +93,7 @@ function bang_ticker_html() {
 	foreach ( $items as $item ) {
 		if ( ! empty( $item['url'] ) ) {
 			$target = ! empty( $item['blank'] ) ? ' target="_blank" rel="noopener"' : '';
-			$row   .= '<a class="bang-ticker-item" href="' . esc_url( $item['url'] ) . '"' . $target . '>' . esc_html( $item['text'] ) . '</a>';
+			$row   .= '<a class="bang-ticker-item" href="' . esc_url( bang_out_url( $item['url'] ) ) . '"' . $target . '>' . esc_html( $item['text'] ) . '</a>';
 		} else {
 			$row .= '<span class="bang-ticker-item">' . esc_html( $item['text'] ) . '</span>';
 		}
@@ -105,8 +105,9 @@ function bang_ticker_html() {
 	}
 	$html .= '<div class="bang-ticker-view"><div class="bang-ticker-track" data-ticker-track>';
 	$html .= '<div class="bang-ticker-group">' . $row . '</div>';
-	/* 复制一份垫在后面：动画走完 -50% 正好接回开头，看不出断点；副本对屏读隐藏 */
-	$html .= '<div class="bang-ticker-group" aria-hidden="true">' . $row . '</div>';
+	/* 复制一份垫在后面：动画走完 -50% 正好接回开头，看不出断点；副本对屏读与键盘都隐藏 */
+	$clone_row = str_replace( '<a class="bang-ticker-item"', '<a tabindex="-1" class="bang-ticker-item"', $row );
+	$html .= '<div class="bang-ticker-group" aria-hidden="true" inert>' . $clone_row . '</div>';
 	$html .= '</div></div></div>';
 
 	return $html;

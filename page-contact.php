@@ -69,7 +69,7 @@ bang_page_open( '联系', '写信、纠错、约稿、换友链，都从这里�
 				<h2 class="bang-contact-sec-t">在其他地方找到我</h2>
 				<div class="bang-contact-socials">
 					<?php foreach ( $bang_socials as $bang_s ) : ?>
-						<a class="bang-contact-social" href="<?php echo esc_url( $bang_s[2] ); ?>" target="_blank" rel="noopener noreferrer">
+						<a class="bang-contact-social" href="<?php echo esc_url( bang_out_url( $bang_s[2] ) ); ?>" target="_blank" rel="noopener noreferrer">
 							<?php echo bang_icon( $bang_s[0], 18 ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
 							<span><?php echo esc_html( $bang_s[1] ); ?></span>
 						</a>

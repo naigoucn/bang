@@ -100,7 +100,6 @@ elseif ( $bang_single ) :
 				</div>
 				<div class="bang-gal-viewer-actions">
 					<span class="bang-gal-viewer-count" data-bang-gal-count><?php echo (int) ( $bang_start + 1 ) . ' / ' . (int) $bang_total; ?></span>
-					<button class="bang-gal-pure-btn" type="button" data-bang-gal-pure aria-label="<?php esc_attr_e( '纯享看图', 'bang' ); ?>" title="<?php esc_attr_e( '纯享看图', 'bang' ); ?>"><?php echo bang_icon( 'maximize', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 由 bang_icon 内部转义 ?></button>
 				</div>
 			</div>
 			<div class="bang-gal-viewer-stage">

@@ -794,7 +794,7 @@ function bang_unlock_account_card_html( $uid = 0 ) {
 		. '<a class="user-unlock-copy" href="#" data-bang-unlock-copy="' . esc_attr( $b['code'] ) . '">复制</a>'
 		. '</div>';
 	if ( $url ) {
-		$html .= '<a class="user-unlock-join" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">'
+		$html .= '<a class="user-unlock-join" href="' . esc_url( bang_out_url( $url ) ) . '" target="_blank" rel="noopener noreferrer">'
 			. esc_html( '加入' . $group ) . '</a>';
 	}
 	$html .= '</section>';

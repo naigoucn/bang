@@ -282,7 +282,7 @@ function bang_link_applications_panel() {
 		echo '<div class="bang-linkapply-row">';
 		echo '<div class="bang-linkapply-main">';
 		echo '<strong>' . esc_html( isset( $row['name'] ) ? $row['name'] : '' ) . '</strong>';
-		echo ' <a href="' . esc_url( isset( $row['url'] ) ? $row['url'] : '#' ) . '" target="_blank" rel="noopener noreferrer">'
+		echo ' <a href="' . esc_url( bang_out_url( isset( $row['url'] ) ? $row['url'] : '#' ) ) . '" target="_blank" rel="noopener noreferrer">'
 			. esc_html( function_exists( 'bang_link_host' ) ? bang_link_host( isset( $row['url'] ) ? $row['url'] : '' ) : '' ) . '</a>';
 		echo '<span class="bang-linkapply-meta">'
 			. esc_html( '' !== $g ? $g : '未分组' ) . ' · ' . esc_html( $time )

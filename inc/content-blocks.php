@@ -480,6 +480,21 @@ function bang_kit_render_core_block( $content, $block ) {
 		return preg_replace( '/<summary([^>]*)>/i', '<summary$1 class="bang-fold-sum bang-fold-sum--core">', $content, 1 );
 	}
 
+	/* core/image：WP 默认把图片包成 <a href="原图"><img></a>，此前没有灯箱标记，
+	   点击当普通链接跳到附件页（返回还是图片）。这里补上 data-bang-lightbox，
+	   让 app.js 的灯箱接管；data-index 用区块序号，配合正文容器聚合成序列。 */
+	if ( 'core/image' === $name ) {
+		static $bang_core_image_index = 0;
+		$idx = $bang_core_image_index++;
+		if ( preg_match( '/<a\b([^>]*)>/i', $content, $m ) ) {
+			$attrs = $m[1];
+			if ( stripos( $attrs, 'data-bang-lightbox' ) === false ) {
+				$attrs .= ' data-bang-lightbox="1" data-index="' . (int) $idx . '"';
+				$content = preg_replace( '/<a\b[^>]*>/i', '<a' . $attrs . '>', $content, 1 );
+			}
+		}
+	}
+
 	return $content;
 }
 add_filter( 'render_block', 'bang_kit_render_core_block', 12, 2 );
@@ -839,7 +854,7 @@ function bang_kit_download_list_html( $items ) {
 				. '<a class="bang-download-copy" href="#" data-bang-download-copy="' . esc_attr( $item['code'] ) . '">复制</a></span>';
 		}
 		$html .= '</span>'
-			. '<a class="bang-download-btn" href="' . esc_url( $item['url'] ) . '" target="_blank" rel="noopener noreferrer nofollow">'
+			. '<a class="bang-download-btn" href="' . esc_url( bang_out_url( $item['url'] ) ) . '" target="_blank" rel="noopener noreferrer nofollow">'
 			. bang_kit_icon( 'download', 15 ) . '<span>前往下载</span></a>'
 			. '</div>';
 	}

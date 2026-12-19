@@ -20,10 +20,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 function bang_slide_ids() {
 	$mode = (string) bang_opt( 'slides_mode' );
-	if ( ! in_array( $mode, array( 'random', 'manual', 'off' ), true ) ) {
+	if ( ! in_array( $mode, array( 'random', 'manual', 'html', 'items', 'off' ), true ) ) {
 		$mode = 'random';
 	}
-	if ( 'off' === $mode ) {
+	if ( 'off' === $mode || 'html' === $mode || 'items' === $mode ) {
 		return array();
 	}
 
@@ -95,6 +95,115 @@ function bang_slide_media( $post_id, $eager = false ) {
 }
 
 /**
+ * 自定义 HTML 幻灯片条目。
+ *
+ * 从 slides_html 设置里按 <section class="bang-slide-custom">…</section> 拆出每张，
+ * 允许整段 HTML 自行绘制版式（图片、渐变、按钮等），不再套用文章标题+封面模板。
+ * data-title 属性可给屏读 / aria 用标题，缺省用「自定义幻灯片 N」。
+ *
+ * @return array[]
+ */
+function bang_slides_custom() {
+	$raw = (string) bang_opt( 'slides_html' );
+	if ( '' === trim( $raw ) ) {
+		return array();
+	}
+	$items = array();
+	if ( preg_match_all( '/<section\b[^>]*\bclass\s*=\s*["\'][^"\']*\bbang-slide-custom\b[^"\']*["\'][^>]*>(.*?)<\/section>/is', $raw, $matches ) ) {
+		foreach ( $matches[1] as $i => $inner ) {
+			$title = '自定义幻灯片 ' . ( $i + 1 );
+			if ( preg_match( '/\bdata-title\s*=\s*["\']([^"\']*)["\']/i', $matches[0][ $i ], $tm ) && '' !== trim( $tm[1] ) ) {
+				$title = trim( $tm[1] );
+			}
+			$items[] = array(
+				'id'     => 0,
+				'url'    => '',
+				'title'  => $title,
+				'custom' => $inner,
+			);
+		}
+	}
+	return $items;
+}
+
+/**
+ * 自选幻灯片条目：解析 slides_items（JSON），逐条生成前台所需结构。
+ *
+ * type=post   从文章带入标题 / 摘要 / 封面 / 链接，后台留空的字段才用文章的；
+ *             分类与标签同样取自文章，前台版式与文章幻灯片完全一致。
+ * type=custom 完全使用后台填写的图片、标题、描述与链接。
+ *
+ * @return array[]
+ */
+function bang_slides_items() {
+	$raw = (string) bang_opt( 'slides_items' );
+	if ( '' === trim( $raw ) ) {
+		return array();
+	}
+	$decoded = json_decode( $raw, true );
+	if ( ! is_array( $decoded ) ) {
+		return array();
+	}
+	$items = array();
+	foreach ( $decoded as $i => $row ) {
+		if ( ! is_array( $row ) ) {
+			continue;
+		}
+		$type    = isset( $row['type'] ) && 'custom' === $row['type'] ? 'custom' : 'post';
+		$post_id = absint( isset( $row['post_id'] ) ? $row['post_id'] : 0 );
+		$title   = isset( $row['title'] ) ? sanitize_text_field( $row['title'] ) : '';
+		$desc    = isset( $row['desc'] ) ? sanitize_text_field( $row['desc'] ) : '';
+		$link    = isset( $row['link'] ) ? esc_url_raw( $row['link'] ) : '';
+		$image   = isset( $row['image'] ) ? esc_url_raw( $row['image'] ) : '';
+		$topic   = '';
+		$tag     = '';
+
+		$post = $post_id ? get_post( $post_id ) : null;
+		if ( $post && 'publish' !== $post->post_status ) {
+			$post = null;
+		}
+		if ( 'post' === $type && $post ) {
+			if ( '' === $title ) { $title = get_the_title( $post_id ); }
+			if ( '' === $desc )  { $desc  = bang_slide_excerpt( $post_id ); }
+			if ( '' === $link )  { $link  = get_permalink( $post_id ); }
+			if ( '' === $image ) {
+				$pids = function_exists( 'bang_post_images' ) ? bang_post_images( $post_id ) : array();
+				if ( $pids ) {
+					$image = wp_get_attachment_image_url( $pids[0], 'large' );
+				}
+			}
+			$topic = bang_topic( $post_id );
+			$tags  = get_the_tags( $post_id );
+			$tag   = ( $tags && ! is_wp_error( $tags ) ) ? $tags[0]->name : '';
+			if ( $tag && mb_strtolower( $tag, 'UTF-8' ) === mb_strtolower( $topic, 'UTF-8' ) ) {
+				$tag = '';
+			}
+		}
+
+		if ( '' === $title ) { $title = '无标题'; }
+		if ( '' === $link )  { $link  = home_url( '/' ); }
+
+		if ( '' !== $image ) {
+			$media = '<img src="' . esc_url( $image ) . '" alt="' . esc_attr( $title ) . '"' . ( 0 === $i ? ' fetchpriority="high"' : ' loading="lazy"' ) . '>';
+		} else {
+			/* 无图兜底：沿用文章幻灯片的主题内置插画，自定义条目用递增偏移换一个花样 */
+			$media = bang_art_for( $post_id ? $post_id : 1000 + $i );
+		}
+
+		$items[] = array(
+			'id'      => $post_id,
+			'url'     => $link,
+			'title'   => $title,
+			'excerpt' => $desc,
+			'topic'   => $topic,
+			'tag'     => $tag,
+			'media'   => $media,
+		);
+	}
+	return $items;
+}
+
+/**
  * 幻灯片数据。过滤器 bang_slides 可直接传入自定义条目数组。
  *
  * @return array[]
@@ -105,8 +214,35 @@ function bang_slides() {
 		return $cache;
 	}
 
+	$mode = (string) bang_opt( 'slides_mode' );
+	$custom_items = bang_slides_items();
+
+	/* 自选列表非空即自动优先于「自动 / 手动」；显式选择「自选」模式也走这里。
+	   html / off 两种模式仍按原逻辑处理，保持兼容。 */
+	if ( 'off' !== $mode && 'html' !== $mode && ( 'items' === $mode || $custom_items ) ) {
+		$cache = apply_filters( 'bang_slides', $custom_items );
+		return $cache;
+	}
+
+	/* 自定义 HTML 模式：整张幻灯片由 slides_html 里的标记绘制 */
+	if ( 'html' === $mode ) {
+		$cache = apply_filters( 'bang_slides', bang_slides_custom() );
+		return $cache;
+	}
+
 	$items = array();
 	$ids   = bang_slide_ids();
+	/* 一次预热幻灯片图片，避免每张各查一次附件（N+1） */
+	if ( $ids && function_exists( 'bang_prime_post_images' ) ) {
+		bang_prime_post_images( $ids );
+	}
+	/* 一次预热文章本体与分类/标签关系，避免 foreach 里 get_post / get_the_category N+1 */
+	if ( $ids && function_exists( 'bang_prime_posts' ) ) {
+		bang_prime_posts( $ids );
+	}
+	if ( $ids && function_exists( 'bang_prime_post_terms' ) ) {
+		bang_prime_post_terms( $ids );
+	}
 	foreach ( $ids as $index => $post_id ) {
 		$post = get_post( $post_id );
 		if ( ! $post || 'publish' !== $post->post_status || 'post' !== $post->post_type ) {
@@ -151,21 +287,37 @@ function bang_slides_html() {
 	$html .= '<div class="bang-slides-track">';
 
 	foreach ( $items as $i => $item ) {
+		/* 通过 bang_slides 过滤器注入的第三方条目可能缺键或不是数组，统一补默认，避免前台 Notice */
+		if ( ! is_array( $item ) ) { $item = array(); }
+		$item = array_merge(
+			array( 'id' => 0, 'url' => '', 'title' => '', 'excerpt' => '', 'topic' => '', 'tag' => '', 'media' => '' ),
+			$item
+		);
 		$active = ( 0 === $i );
 		$label  = ( $i + 1 ) . ' / ' . $total;
 
-		$html .= '<article class="bang-slide' . ( $active ? ' is-active' : '' ) . '" data-id="' . esc_attr( $item['id'] ) . '"'
-			. ' role="group" aria-roledescription="slide" aria-label="' . esc_attr( $label ) . '"'
+		$title_attr = '' !== $item['title'] ? ' data-title="' . esc_attr( $item['title'] ) . '"' : '';
+		$html .= '<article class="bang-slide' . ( $active ? ' is-active' : '' ) . '" data-id="' . esc_attr( $item['id'] ) . '"' . $title_attr
+			. ' aria-label="' . esc_attr( $label ) . '"'
 			. ( $active ? '' : ' aria-hidden="true" inert' ) . '>';
+
+		/* 自定义 HTML 幻灯片：整张由用户标记绘制，不套 body / media 模板 */
+		if ( isset( $item['custom'] ) && '' !== $item['custom'] ) {
+			$html .= $item['custom']; // phpcs:ignore WordPress.Security.EscapeOutput -- 仅 unfiltered_html 管理员可原样保存，其余角色已被 wp_kses_post 过滤
+			$html .= '</article>';
+			continue;
+		}
 
 		/* 左：分类 / 标题 / 摘要 / 按钮 + 箭头（作者头像与昵称已去掉） */
 		$html .= '<div class="bang-slide-body">';
 
-		$html .= '<p class="bang-slide-kicker"><span>' . esc_html( $item['topic'] ) . '</span>';
-		if ( $item['tag'] ) {
-			$html .= '<span class="dot"></span><span>' . esc_html( $item['tag'] ) . '</span>';
+		if ( ! empty( $item['topic'] ) || ! empty( $item['tag'] ) ) {
+			$html .= '<p class="bang-slide-kicker"><span>' . esc_html( $item['topic'] ) . '</span>';
+			if ( $item['tag'] ) {
+				$html .= '<span class="dot"></span><span>' . esc_html( $item['tag'] ) . '</span>';
+			}
+			$html .= '</p>';
 		}
-		$html .= '</p>';
 
 		$html .= '<h2 class="bang-slide-title"><a href="' . esc_url( $item['url'] ) . '">' . esc_html( $item['title'] ) . '</a></h2>';
 		if ( $item['excerpt'] ) {
@@ -173,7 +325,7 @@ function bang_slides_html() {
 		}
 
 		$html .= '<div class="bang-slide-bottom">';
-		$html .= '<a class="bang-slide-more" href="' . esc_url( $item['url'] ) . '"><span>阅读更多</span>'
+		$html .= '<a class="bang-slide-more" href="' . esc_url( $item['url'] ) . '" aria-label="' . esc_attr( '阅读更多：' . $item['title'] ) . '"><span>阅读更多</span>'
 			. bang_icon( 'arrow-right', 16 ) . '</a>';
 		$html .= '<div class="bang-slide-ctrl">';
 		$html .= '<button class="bang-slide-arrow" type="button" data-slide="prev" aria-label="上一张">'

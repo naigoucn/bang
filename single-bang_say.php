@@ -11,10 +11,7 @@ get_header();
 ?>
 <div id="swup-wrapper">
 <main id="main" class="wrap say-page say-single">
-	<header class="say-head">
-		<h1 class="say-title">说说</h1>
-		<p class="say-desc">随手记下的短句与片段。</p>
-	</header>
+	<?php bang_page_head( '说说', '随手记下的短句与片段。' ); ?>
 	<a class="say-back" href="<?php echo esc_url( get_post_type_archive_link( 'bang_say' ) ); ?>"><span>返回说说</span></a>
 	<?php
 	while ( have_posts() ) :

@@ -7,15 +7,21 @@
 (function () {
 	'use strict';
 
-	/* 控制台开源水印：低调的品牌横幅，仅打印一次 */
+	/* 控制台开源水印：品牌横幅 + 运行指标，仅打印一次。
+	   指标由 PHP 在 wp_localize_script 注入 bangFront.perf（SQL 次数 / 耗时 / 内存峰值）。 */
 	try {
 		if (!window.__pkWatermarked) {
 			window.__pkWatermarked = true;
+			var perf = (window.bangFront && window.bangFront.perf) || {};
 			console.log(
 				'%c BANG %c INK — 落笔有声，留白有度。',
 				'background:#111;color:#fff;padding:3px 7px;border-radius:5px;font-weight:700;font-size:12px;',
 				'color:#666;font-size:12px;'
 			);
+			var stat = 'SQL ' + (perf.queries != null ? perf.queries : '-') + ' 次'
+				+ ' · 耗时 ' + (perf.ms != null ? perf.ms : '-') + ' ms'
+				+ ' · 内存 ' + (perf.memory != null ? perf.memory : '-') + ' MB';
+			console.log('%c' + stat, 'color:#555;font-size:11px;');
 			console.log(
 				'%c极简博客主题 · 开源于 GPL-2.0  https://github.com/naigoucn/bang',
 				'color:#999;font-size:11px;'
@@ -50,6 +56,14 @@
 	function measureHead() {
 		if (!siteHead) { return; }
 		root.style.setProperty('--head-h', Math.round(siteHead.getBoundingClientRect().height) + 'px');
+		/* 抽屉舞台补偿量：用 wrapper 真实文档流顶部偏移，而非固定 --head-h。
+		   首页幻灯片 .bang-slides 的 margin-top:12px 会塌陷到 wrapper 上，
+		   使其 offsetTop=73（header 61 + 12）；固定用 61 会让顶栏与 wrapper
+		   裂开 12px 露出 .aside-mask 灰带。实测值文章页=61、首页=73，精确贴合。 */
+		var stageWrap = document.getElementById('swup-wrapper');
+		if (stageWrap) {
+			root.style.setProperty('--stage-offset', Math.round(stageWrap.offsetTop) + 'px');
+		}
 	}
 	measureHead();
 	window.addEventListener('resize', measureHead);
@@ -348,99 +362,10 @@
 		document.addEventListener('click', ask, true);
 	}
 
-	/* 一条 deviceorientation 事件同时喂两处：动作条换边 + 封面毛玻璃。
-	   [暂时禁用 · 恢复时取消下一行注释] 换边功能暂下，毛玻璃照常工作 */
+	/* deviceorientation 监听：换边功能暂下，封面陀螺仪毛玻璃已移除，当前不挂任何方向监听。
+	   保留此函数仅为将来可能恢复换边时使用。 */
 	function attachOrientationListeners() {
 		/* window.addEventListener('deviceorientation', onTilt, { passive: true }); */
-		window.addEventListener('deviceorientation', onParallax, { passive: true });
-	}
-
-	/* ---------- 陀螺仪毛玻璃遮罩：左右倾斜时头图一半深一半浅 ----------
-	   图片本身完全不动；倾斜时在 .detail-hero 上盖一层 .hero-glass：
-	   backdrop-filter 模糊度随倾斜加深，再用水平 mask-image 让毛玻璃只有一半、
-	   往另一半平滑淡出（一半深一半浅）；白色反光横着流动。只看左右（gamma），
-	   不做上下。回正即完全消隐。金句卡排除；prefers-reduced-motion 不启用。 */
-	var parHero = null;
-	var parGlass = null;
-	var parBase = null;
-	var parCur = { x: 0, y: 0 };
-	var parTarget = { x: 0, y: 0 };
-	var parRaf = 0;
-	var PAR_BLUR = 8;        /* 最大模糊半径（px） */
-	var PAR_RANGE = 16;      /* 倾斜多少度到达最大效果 */
-	var PAR_GLARE = 0.4;     /* 反光峰值透明度 */
-
-	function clearGlass() {
-		if (!parGlass) { return; }
-		var s = parGlass.style;
-		s.backdropFilter = ''; s.webkitBackdropFilter = '';
-		s.background = '';
-		s.maskImage = ''; s.webkitMaskImage = '';
-	}
-
-	function parallaxReset() {
-		if (parRaf) { cancelAnimationFrame(parRaf); parRaf = 0; }
-		clearGlass();
-		parHero = null;
-		parGlass = null;
-		parBase = null;
-		parCur.x = parCur.y = parTarget.x = parTarget.y = 0;
-	}
-
-	function parallaxPaint() {
-		parRaf = 0;
-		parCur.x += (parTarget.x - parCur.x) * 0.16;
-		parCur.y = 0;
-		if (parGlass) {
-			var mag = Math.min(1, Math.abs(parCur.x));
-			/* 只有「目标回到中位且数值收敛」才清样式；从左侧扫到右侧时
-			   穿过零点不清，否则半路会把引用一起销毁、效果断掉 */
-			if (mag < 0.015 && Math.abs(parTarget.x) < 0.001) {
-				clearGlass();
-			} else {
-				var toRight = parCur.x > 0;
-				var blur = 'blur(' + (mag * PAR_BLUR).toFixed(2) + 'px)';
-				parGlass.style.backdropFilter = blur;
-				parGlass.style.webkitBackdropFilter = blur;
-				/* 反光横向流动 + 毛玻璃只在倾过去的那一半，往另一半淡出 */
-				parGlass.style.background = 'linear-gradient(' + (toRight ? '90deg' : '270deg')
-					+ ', rgba(255,255,255,' + (mag * PAR_GLARE).toFixed(3) + ') 0%, rgba(255,255,255,0) 62%)';
-				var mask = 'linear-gradient(' + (toRight ? 'to right' : 'to left') + ', #000 0%, #000 30%, rgba(0,0,0,0) 72%)';
-				parGlass.style.maskImage = mask;
-				parGlass.style.webkitMaskImage = mask;
-			}
-		}
-		if (Math.abs(parTarget.x - parCur.x) > 0.004) {
-			parRaf = requestAnimationFrame(parallaxPaint);
-		}
-	}
-
-	function onParallax(e) {
-		if (!phoneMQ || !phoneMQ.matches || reduceMotion) { return; }
-		if (root.classList.contains('bang-morphing')) { return; }
-		var d = document.getElementById('detail');
-		if (!d) { return; }
-		if (!parHero || !parHero.isConnected) {
-			parallaxReset();
-			var h = d.querySelector('.detail-hero');
-			if (!h || h.classList.contains('quote')) { return; }
-			parHero = h;
-			parGlass = h.querySelector('.hero-glass');
-			if (!parGlass) {
-				parGlass = document.createElement('div');
-				parGlass.className = 'hero-glass';
-				h.appendChild(parGlass);
-			}
-			parBase = null;
-		}
-		if (typeof e.gamma !== 'number') { return; }
-		/* 只看左右倾斜（gamma）；第一条有效读数记为基准，只对「变化量」做效果 */
-		if (parBase === null) { parBase = { gamma: e.gamma }; return; }
-		var nx = Math.max(-1, Math.min(1, (e.gamma - parBase.gamma) / PAR_RANGE));
-		if (nx === parTarget.x) { return; }
-		parTarget.x = nx;
-		parTarget.y = 0;
-		if (!parRaf) { parRaf = requestAnimationFrame(parallaxPaint); }
 	}
 
 	/* 第一次进来提示一次：可以倾斜换边，也能固定住。只提示一次，之后不再打扰。 */
@@ -500,6 +425,7 @@
 	var innerRO = null;
 	function bangMeasureImmersive() {
 		imm.ready = false;
+		resetHeadTint(); /* 每次重测先清旧取色，换页时避免残留上一篇封面色 */
 		if (!siteHead || !detailEl) { return; }
 		var hero = detailEl.querySelector('.detail-hero');
 		var titleEl = detailEl.querySelector('#d-title');
@@ -517,13 +443,14 @@
 		imm.ready = true;
 		bangHeadTone();
 	}
-	/* 封面偏暗时把沉浸式顶栏的文字和图标翻白。只采样封面顶部三分之一——
-	   顶栏实际压在这一块上；跨域图读不到像素就退回默认深色，不误伤。 */
+	/* 沉浸式顶栏自动取色：采样封面顶部区域平均色 → 柔和化后写入
+	   --head-tint（整条 nav 毛玻璃底色）与 --head-fg（图标/站名前景，按取色明度切黑/白）。
+	   柔和化：降饱和并把明度拉进中间区间，避免玻璃死黑 / 过艳；跨域图读不到就清掉变量回退默认。 */
 	function bangHeadTone() {
 		if (!siteHead || !detailEl) { return; }
 		var hero = detailEl.querySelector('.detail-hero');
 		var img = hero ? hero.querySelector('img') : null;
-		if (!img) { siteHead.classList.remove('is-over-dark'); return; }
+		if (!img) { resetHeadTint(); return; }
 		if (!img.complete || !img.naturalWidth) {
 			img.addEventListener('load', bangHeadTone, { once: true });
 			return;
@@ -534,14 +461,35 @@
 			var cx = cv.getContext('2d');
 			cx.drawImage(img, 0, 0, img.naturalWidth, Math.max(1, Math.floor(img.naturalHeight / 3)), 0, 0, 32, 16);
 			var px = cx.getImageData(0, 0, 32, 16).data;
-			var sum = 0;
-			for (var i = 0; i < px.length; i += 4) {
-				sum += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
-			}
-			siteHead.classList.toggle('is-over-dark', (sum / (px.length / 4)) < 128);
+			var r = 0, g = 0, b = 0, n = px.length / 4;
+			for (var i = 0; i < px.length; i += 4) { r += px[i]; g += px[i + 1]; b += px[i + 2]; }
+			r /= n; g /= n; b /= n;
+			var lum = 0.299 * r + 0.587 * g + 0.114 * b;
+			/* 降饱和：颜色向该亮度灰度靠拢，保留约 32% 原色，避免大红大绿当玻璃 */
+			var sat = 0.32;
+			r = Math.round(lum + (r - lum) * sat);
+			g = Math.round(lum + (g - lum) * sat);
+			b = Math.round(lum + (b - lum) * sat);
+			/* 明度归一化：把玻璃拉进 [188,238] 的浅区间——够亮不压暗内容，又带封面色调，
+			   彻底避免写死深黑那种「颜色有点黑」。 */
+			var target = Math.max(188, Math.min(238, lum));
+			var k = target / Math.max(1, (0.299 * r + 0.587 * g + 0.114 * b));
+			r = Math.max(0, Math.min(255, Math.round(r * k)));
+			g = Math.max(0, Math.min(255, Math.round(g * k)));
+			b = Math.max(0, Math.min(255, Math.round(b * k)));
+			/* 前景：玻璃够浅，图标/站名统一用深色；仅在取色异常偏暗时才翻白 */
+			siteHead.style.setProperty('--head-tint', 'rgba(' + r + ',' + g + ',' + b + ',.82)');
+			siteHead.style.setProperty('--head-fg', target < 175 ? '#FFFFFF' : '#111111');
+			siteHead.classList.toggle('is-over-dark', target < 175);
 		} catch (e) {
-			siteHead.classList.remove('is-over-dark');
+			resetHeadTint();
 		}
+	}
+	function resetHeadTint() {
+		if (!siteHead) { return; }
+		siteHead.style.removeProperty('--head-tint');
+		siteHead.style.removeProperty('--head-fg');
+		siteHead.classList.remove('is-over-dark');
 	}
 	/* 正文 / 评论异步撑高后重测，ResizeObserver 是异步通知，不会引入同步布局读取 */
 	function bangObserveInner() {
@@ -934,7 +882,11 @@
 
 	function posterThumb() {
 		var scope = detailEl || document;
-		var img = scope.querySelector('.detail-hero img, .card-visual img, .detail-body img');
+		/* 图集单图页主图是 JS 切换 src 的，读 DOM 当前值即为正在看的这张；
+		   放在最前，否则正文 / 推荐卡片的图会抢先被取到。 */
+		var img = scope.querySelector(
+			'.bang-gal-viewer-img, .detail-hero img, .card-visual img, .detail-body img'
+		);
 		return img ? (img.currentSrc || img.src || '') : '';
 	}
 
@@ -1312,8 +1264,21 @@
 
 		function lbShow(trigger) {
 			lbGallery = trigger.closest ? trigger.closest('[data-bang-gallery]') : null;
-			var nodes = lbGallery ? lbGallery.querySelectorAll('[data-bang-lightbox]') : [trigger];
-			var caption = lbGallery ? (lbGallery.getAttribute('data-caption') || '') : '';
+			var nodes, caption;
+			if (lbGallery) {
+				nodes = lbGallery.querySelectorAll('[data-bang-lightbox]');
+				caption = lbGallery.getAttribute('data-caption') || '';
+			} else {
+				/* 正文 core/image 等散落的图片链接：以最近的 .prose 为一序列，
+				   让同一篇文章里的多张图可左右切换，而不是每张独立打开。
+				   排除图集区块内部的链接，避免和图集自身的 data-index 冲突。 */
+				var scope = (trigger.closest && trigger.closest('.prose')) || document;
+				nodes = Array.prototype.filter.call(
+					scope.querySelectorAll('[data-bang-lightbox]'),
+					function (el) { return !el.closest('[data-bang-gallery]'); }
+				);
+				caption = '';
+			}
 			var map = {};
 			Array.prototype.forEach.call(nodes, function (el) {
 				var i = Number(el.getAttribute('data-index') || 0);
@@ -1591,7 +1556,8 @@
 		var startX = 0, startT = 0, points = [];
 
 		function setState(s) { box.setAttribute('data-state', s); }
-		function measure() { max = Math.max(0, track.clientWidth - thumb.offsetWidth - 8); }
+		/* 右侧留白需覆盖 thumb 的 left:4px + 轨道 10px 圆角，否则滑到最右时右下角被圆角裁掉 */
+		function measure() { max = Math.max(0, track.clientWidth - thumb.offsetWidth - 16); }
 		function paint(animate) {
 			thumb.style.transition = animate ? '' : 'none';
 			fill.style.transition = animate ? '' : 'none';
@@ -2538,6 +2504,8 @@
 		closeAllAsidePops();
 		/* 折叠态气泡文案会变（展开/收缩），切换后重写并收起旧气泡 */
 		if (typeof bangSideTipRefresh === 'function') { bangSideTipRefresh(); }
+		/* 侧栏宽度变化后通知地图重算尺寸（足迹页折叠时右侧卡片出现、地图变窄） */
+		window.dispatchEvent(new CustomEvent('bang:aside-resize'));
 	}
 	if (asideToggle) {
 		try { if (window.localStorage.getItem('bang-aside') === '0') { applyAside(true); } } catch (e) { /* ignore */ }
@@ -2633,13 +2601,38 @@
 		if (el) { sideTipCur = el; bangSideTipShow(el); }
 	});
 	document.addEventListener('focusout', bangSideTipHide);
+	/* 分类卡片 hover 展开面板：靠视口右缘（右侧空间不足）时往左翻，避免超出屏幕。
+	   仅 PC（hover:hover）生效，与 CSS 的 @media(hover:hover) 特效一致；委托 document 绑一次，Swup 换页无需重绑 */
+	function bangCatFlipCheck(card) {
+		if (!card) { return; }
+		var rect = card.getBoundingClientRect();
+		var panelW = Math.min(300, window.innerWidth * 0.86) + 16; // 面板宽 min(300px,86vw) + 阴影余量
+		card.classList.toggle('bang-cat-flip', (window.innerWidth - rect.right) < panelW);
+	}
+	if (window.matchMedia && window.matchMedia('(hover:hover)').matches) {
+		document.addEventListener('mouseover', function (e) {
+			if (!e.target.closest) { return; }
+			var card = e.target.closest('.bang-cat-card');
+			if (!card || (e.relatedTarget && card.contains(e.relatedTarget))) { return; }
+			bangCatFlipCheck(card);
+		});
+		window.addEventListener('resize', function () {
+			var card = document.querySelector('.bang-cat-card:hover');
+			if (card) { bangCatFlipCheck(card); }
+		});
+	}
 	/* ---------- 手机端侧栏抽屉（0.13.9）----------
 	   顶栏最左侧按钮滑出 .pc-aside：head/aside 都在 #swup-wrapper 外，
 	   换页不会重建，所以委托到 document 绑一次即可 */
 	function bangDrawerOn(on) {
 		document.body.classList.toggle('bang-aside-open', !!on);
 		var op = document.getElementById('aside-open');
-		if (op) { op.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+		if (op) {
+			op.setAttribute('aria-expanded', on ? 'true' : 'false');
+			var label = on ? '关闭侧边栏' : '打开侧边栏';
+			op.setAttribute('aria-label', label);
+			op.setAttribute('title', label);
+		}
 	}
 	document.addEventListener('click', function (e) {
 		if (!e.target.closest) { return; }
@@ -2648,7 +2641,7 @@
 			bangDrawerOn(!document.body.classList.contains('bang-aside-open'));
 			return;
 		}
-		if (e.target.closest('#aside-close') || e.target.closest('#aside-mask')) {
+		if (e.target.closest('#aside-mask')) {
 			e.preventDefault();
 			bangDrawerOn(false);
 			return;
@@ -2734,9 +2727,46 @@
 	});
 	window.addEventListener('resize', closeAllAsidePops);
 
+	/* ---------- 搜索发现区：猜你想搜（PHP 输出）+ 历史搜索（localStorage） ---------- */
+	var SEARCH_HISTORY_KEY = 'bang.search.history';
+	var SEARCH_HISTORY_MAX = 10;
+	var searchDiscover = document.getElementById('search-discover');
+	var searchHistoryGroup = document.getElementById('search-history-group');
+	var searchHistoryChips = document.getElementById('search-history-chips');
+	function getSearchHistory() {
+		try {
+			var raw = localStorage.getItem(SEARCH_HISTORY_KEY);
+			var arr = raw ? JSON.parse(raw) : [];
+			return Array.isArray(arr) ? arr.filter(function (x) { return typeof x === 'string' && x.trim(); }).slice(0, SEARCH_HISTORY_MAX) : [];
+		} catch (e) { return []; }
+	}
+	function setSearchHistory(list) {
+		try { localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(list.slice(0, SEARCH_HISTORY_MAX))); } catch (e) { /* 隐私模式忽略 */ }
+	}
+	function rememberSearchTerm(term) {
+		term = String(term || '').trim();
+		if (!term) { return; }
+		var list = getSearchHistory().filter(function (x) { return x !== term; });
+		list.unshift(term);
+		setSearchHistory(list);
+	}
+	function renderSearchHistory() {
+		if (!searchHistoryGroup || !searchHistoryChips) { return; }
+		var list = getSearchHistory();
+		if (!list.length) { searchHistoryGroup.hidden = true; searchHistoryChips.innerHTML = ''; return; }
+		searchHistoryGroup.hidden = false;
+		searchHistoryChips.innerHTML = list.map(function (t) {
+			return '<button type="button" class="search-chip" data-bang-search-term="' + escapeHtml(t) + '">' + escapeHtml(t) + '</button>';
+		}).join('');
+	}
+	function setDiscoverVisible(visible) {
+		if (searchDiscover) { searchDiscover.hidden = !visible; }
+	}
+
 	function clearSearchResults() {
 		var sr = document.getElementById('search-results');
 		if (sr) { sr.innerHTML = ''; sr.hidden = true; }
+		setDiscoverVisible(!(searchInput && searchInput.value.trim()));
 	}
 	var searchCloseTimer = null;
 	function clearSearchCloseTimer() {
@@ -2751,6 +2781,8 @@
 			return;
 		}
 		if (!searchDialog) { return; }
+		renderSearchHistory();
+		setDiscoverVisible(!(searchInput && searchInput.value.trim()));
 		searchDialog.classList.remove('is-closing');
 		if (typeof searchDialog.showModal === 'function') { searchDialog.showModal(); }
 		else { searchDialog.setAttribute('open', ''); }
@@ -2787,9 +2819,11 @@
 	if (searchInput) {
 		searchInput.addEventListener('input', function () {
 			var reading = root.classList.contains('reading');
+			var hasValue = !!searchInput.value.trim();
+			setDiscoverVisible(!hasValue);
 			if (feed && !reading) { applyFilter(); return; }
 			var box = document.getElementById('search-results');
-			if (box && !searchInput.value.trim()) { box.innerHTML = ''; box.hidden = true; }
+			if (box && !hasValue) { box.innerHTML = ''; box.hidden = true; }
 		});
 	}
 	/* 文章页右上角搜索：事件委托（Swup 交换后元素会更换）。
@@ -2828,6 +2862,7 @@
 	function doSearch(q, box) {
 		box = box || document.getElementById('search-results');
 		if (!box) { return; }
+		setDiscoverVisible(false);
 		var mySeq = ++searchSeq;
 		box.hidden = false;
 		box.innerHTML = '<p class="search-loading">' + escapeHtml('搜索中…') + '</p>';
@@ -2861,6 +2896,7 @@
 		searchForm.addEventListener('submit', function (e) {
 			e.preventDefault();
 			var sq = (searchInput ? searchInput.value : '').trim();
+			rememberSearchTerm(sq);
 			if (feed && !root.classList.contains('reading')) {
 				/* 首页 / 列表页：直接就地筛选卡片流，不跳转 */
 				applyFilter();
@@ -2871,6 +2907,30 @@
 			if (sq) { doSearch(sq); }
 		});
 	}
+
+	/* 猜你想搜 / 历史搜索 chip：填入输入框并按当前页既有流程搜索 */
+	document.addEventListener('click', function (e) {
+		if (!e.target.closest || !e.target.closest('[data-bang-search-history-clear]')) { return; }
+		e.preventDefault();
+		setSearchHistory([]);
+		renderSearchHistory();
+	});
+	document.addEventListener('click', function (e) {
+		var chip = e.target.closest ? e.target.closest('[data-bang-search-term]') : null;
+		if (!chip || (searchDialog && !searchDialog.contains(chip))) { return; }
+		e.preventDefault();
+		var term = (chip.getAttribute('data-bang-search-term') || '').trim();
+		if (!term) { return; }
+		if (searchInput) { searchInput.value = term; }
+		rememberSearchTerm(term);
+		setDiscoverVisible(false);
+		if (feed && !root.classList.contains('reading')) {
+			applyFilter();
+			closeSearch();
+			return;
+		}
+		doSearch(term);
+	});
 
 	if (searchToggle && searchDialog) {
 		searchToggle.addEventListener('click', function () {
@@ -3301,7 +3361,7 @@
 	/* ---------- 首页幻灯片：一屏一卡，箭头 / 键盘切换 + 自动轮播 ----------
 	   切换仿 Swiper 的 creative 效果：新卡从一侧 120% 处滑进来盖住旧卡，
 	   旧卡原地缩小到 .92、抬高 10px、后退 1px（全程 600ms，和参考站一致） */
-	var slideRoot = null, slideIndex = 0, slideTimer = 0, slideHold = false, slideBusy = false;
+	var slideRoot = null, slideIndex = 0, slideTimer = 0, slideHold = false, slideBusy = false, slideToken = 0;
 
 	function slideItems() {
 		return slideRoot ? slideRoot.querySelectorAll('.bang-slide') : [];
@@ -3321,8 +3381,11 @@
 		});
 		var live = slideRoot.querySelector('[data-slide-live]');
 		if (live) {
-			var title = items[slideIndex].querySelector('.bang-slide-title');
-			live.textContent = (slideIndex + 1) + ' / ' + items.length + '：' + (title ? title.textContent.trim() : '');
+			var slide = items[slideIndex];
+			var title = slide.querySelector('.bang-slide-title');
+			/* 自定义 HTML 幻灯片没有 .bang-slide-title，退回 data-title */
+			var name = title ? title.textContent.trim() : (slide.getAttribute('data-title') || '');
+			live.textContent = (slideIndex + 1) + ' / ' + items.length + '：' + name;
 		}
 		/* 圆点指示（手机端可见）：当前张点亮并拉长 */
 		[].forEach.call(slideRoot.querySelectorAll('.bang-slide-dot'), function (d, i) {
@@ -3333,6 +3396,7 @@
 	/* 初始化 / 换页回来后：无动画直接落到第 N 张 */
 	function slideReset() {
 		var items = slideItems();
+		slideToken++; /* 作废上一次未落定的过渡回调，避免旧张残留 transform / is-out */
 		if (!items.length) { return; }
 		if (slideIndex >= items.length) { slideIndex = 0; }
 		Array.prototype.forEach.call(items, function (el, i) {
@@ -3365,6 +3429,7 @@
 		}
 
 		slideBusy = true;
+		var token = ++slideToken;
 		/* 新张：先关过渡贴到舞台外侧，强制重排后再放开，滑到位 */
 		to.classList.remove('is-active', 'is-out');
 		to.classList.add('is-in');
@@ -3375,7 +3440,8 @@
 		to.style.transition = '';
 		to.style.transform = 'translate3d(0,0,0)';
 
-		/* 旧张：原地缩小 / 抬高 / 后退，被新张逐步盖住 */
+		/* 旧张：PC 端原地缩小抬高被盖住；手机端 CSS 里改为原位静止（transform:none），
+		   由新张平移覆盖，避免缩小时两侧露边造成「两张同款并排」的重影 */
 		from.classList.remove('is-in');
 		from.classList.add('is-out');
 
@@ -3383,13 +3449,19 @@
 		slideA11y();
 		slideRestart();
 
-		/* 过渡结束后落定：新张转正，旧张回到底层待命（已经看不见了） */
+		/* 过渡结束后落定：新张转正，旧张回到底层待命（已经看不见了）。
+		   两张的内联样式都要清干净，否则快速连点 / pjax 换页后会残留位移造成重影 */
 		setTimeout(function () {
+			if (token !== slideToken) { return; }
 			to.classList.remove('is-in');
 			to.classList.add('is-active');
+			to.style.transition = '';
 			to.style.transform = '';
 			to.style.opacity = '';
 			from.classList.remove('is-out', 'is-active');
+			from.style.transition = '';
+			from.style.transform = '';
+			from.style.opacity = '';
 			slideBusy = false;
 		}, 620);
 	}
@@ -3694,6 +3766,7 @@
 	/* ---------- 分页：每页 = 网格真实列数 x 3 行；移动端（flex 单列）不分页 ---------- */
 	var CHEV_L = '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.75" aria-hidden="true"><path d="M15 5L9 12L15 19" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/></svg>';
 	var CHEV_R = '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.75" aria-hidden="true"><path d="M9 5L15 12L9 19" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/></svg>';
+	var SEARCH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor"/><path d="M20 20L15.5 15.5" stroke="currentColor" stroke-linecap="round"/></svg>';
 	function feedCols() {
 		if (!feed) { return 0; }
 		var t = getComputedStyle(feed).gridTemplateColumns;
@@ -3712,7 +3785,8 @@
 		if (total <= 7) { var all = []; for (var i = 1; i <= total; i++) { all.push(i); } return all; }
 		var nums = [1, 2, total - 1, total, cur - 1, cur, cur + 1]
 			.filter(function (n) { return n >= 1 && n <= total; })
-			.sort(function (a, b) { return a - b; });
+			.sort(function (a, b) { return a - b; })
+			.filter(function (n, i, arr) { return i === 0 || n !== arr[ i - 1 ]; }); /* 去重：cur 靠边时 1/2 会与固定头重复 */
 		var out = [], prev = 0;
 		nums.forEach(function (n) {
 			if (n - prev > 1) { out.push('gap'); }
@@ -3721,6 +3795,7 @@
 		return out;
 	}
 	function paintFeed() {
+		bangJumpClose();
 		if (!feed) { return; }
 		var pp = perPage();
 		var total = pp > 0 ? Math.max(1, Math.ceil(filteredCards.length / pp)) : 1;
@@ -3743,13 +3818,70 @@
 		}
 		var html = '<button type="button" data-bang-page="prev" aria-label="上一页"' + (page <= 1 ? ' disabled' : '') + '>' + CHEV_L + '</button>';
 		pageWindow(page, total).forEach(function (n) {
-			if (n === 'gap') { html += '<span class="bang-pager-gap" aria-hidden="true">…</span>'; }
+			if (n === 'gap') { html += '<button type="button" class="bang-pager-gap" data-bang-page-jump aria-label="跳转到指定页" aria-haspopup="dialog" aria-expanded="false">…</button>'; }
 			else { html += '<button type="button" data-bang-page="' + n + '"' + (n === page ? ' class="is-active" aria-current="page"' : '') + '>' + n + '</button>'; }
 		});
 		html += '<button type="button" data-bang-page="next" aria-label="下一页"' + (page >= total ? ' disabled' : '') + '>' + CHEV_R + '</button>';
 		pager.innerHTML = html;
 	}
+	/* 省略号 → 页码快速跳转浮层：搜索框过滤 + 页码列表，点选即跳转 */
+	var bangJumpPop = null, bangJumpAnchor = null;
+	function bangJumpClose() {
+		if (bangJumpPop) { bangJumpPop.remove(); bangJumpPop = null; }
+		if (bangJumpAnchor) { bangJumpAnchor.setAttribute('aria-expanded', 'false'); bangJumpAnchor = null; }
+	}
+	function bangJumpOpen(btn) {
+		if (bangJumpAnchor === btn) { bangJumpClose(); return; } /* 再次点击同一省略号：收起 */
+		var total = totalPages();
+		if (total <= 1) { return; }
+		bangJumpClose();
+		var pop = document.createElement('div');
+		pop.className = 'bang-pager-jump';
+		pop.setAttribute('role', 'dialog');
+		pop.setAttribute('aria-label', '跳转到指定页');
+		pop.innerHTML =
+			'<div class="bang-pager-jump-search">' + SEARCH_ICON +
+			'<input type="text" inputmode="numeric" autocomplete="off" placeholder="搜索页码..." aria-label="搜索页码"></div>' +
+			'<div class="bang-pager-jump-list" role="listbox"></div>';
+		document.body.appendChild(pop);
+		bangJumpPop = pop;
+		bangJumpAnchor = btn;
+		btn.setAttribute('aria-expanded', 'true');
+
+		var input = pop.querySelector('input');
+		var list = pop.querySelector('.bang-pager-jump-list');
+		function renderList(kw) {
+			kw = (kw || '').replace(/\D/g, '');
+			var html = '';
+			for (var i = 1; i <= total; i++) {
+				if (kw && String(i).indexOf(kw) === -1) { continue; }
+				html += '<button type="button" data-bang-jump-to="' + i + '"' + (i === page ? ' class="is-active"' : '') + '>第' + i + '页</button>';
+			}
+			list.innerHTML = html || '<div class="bang-pager-jump-empty">没有匹配的页码</div>';
+		}
+		renderList('');
+		input.addEventListener('input', function () { renderList(input.value); });
+		input.addEventListener('keydown', function (e) {
+			if (e.key === 'Enter') {
+				var first = list.querySelector('[data-bang-jump-to]');
+				if (first) { first.click(); }
+			} else if (e.key === 'Escape') {
+				bangJumpClose();
+			}
+		});
+		input.focus();
+
+		/* 定位：省略号上方优先，空间不足改下方；左右夹在视口内 */
+		var r = btn.getBoundingClientRect();
+		var pw = pop.offsetWidth, ph = pop.offsetHeight;
+		var left = Math.min(Math.max(8, r.left + r.width / 2 - pw / 2), Math.max(8, window.innerWidth - pw - 8));
+		var top = r.top - ph - 8;
+		if (top < 8) { top = Math.min(r.bottom + 8, window.innerHeight - ph - 8); }
+		pop.style.left = left + 'px';
+		pop.style.top = Math.max(8, top) + 'px';
+	}
 	function goToPage(n, scroll) {
+		bangJumpClose();
 		page = Math.min(Math.max(1, n), totalPages());
 		paintFeed();
 		if (scroll) { window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }); }
@@ -3761,69 +3893,212 @@
 	}
 	document.addEventListener('click', function (e) {
 		if (!e.target.closest) { return; }
+		/* 页码跳转浮层：点列表项跳转；点浮层外收起 */
+		if (bangJumpPop) {
+			var to = e.target.closest('[data-bang-jump-to]');
+			if (to) {
+				var np = parseInt(to.getAttribute('data-bang-jump-to'), 10);
+				bangJumpClose();
+				goToPage(np, true);
+				return;
+			}
+			if (!e.target.closest('.bang-pager-jump') && !e.target.closest('[data-bang-page-jump]')) {
+				bangJumpClose();
+			}
+		}
+		var jumpBtn = e.target.closest('#bang-pager [data-bang-page-jump]');
+		if (jumpBtn) { bangJumpOpen(jumpBtn); return; }
 		var btn = e.target.closest('#bang-pager [data-bang-page]');
 		if (!btn) { return; }
 		var v = btn.getAttribute('data-bang-page');
 		goToPage(v === 'prev' ? page - 1 : (v === 'next' ? page + 1 : parseInt(v, 10)), true);
 	});
 
-	/* --- 首页订阅卡片：POST 到 bang/v1/subscribe，成功后原地收起表单 ---
-	   委托在 document 上，pjax 换页后的新卡片无需重新绑定 */
-	document.addEventListener('submit', function (e) {
-		var form = e.target;
-		if (!form || !form.matches || !form.matches('[data-bang-sub-form]')) { return; }
-		e.preventDefault();
-		var host = form.closest('[data-bang-sub]');
-		if (!host || host.classList.contains('is-done')) { return; }
-		var input = form.querySelector('input[name="email"]');
-		var btn = form.querySelector('[data-bang-sub-submit]');
-		var done = host.querySelector('[data-bang-sub-done]');
-		var msg = host.querySelector('[data-bang-sub-msg]');
-		var mail = input ? input.value.trim() : '';
-		var say = function (text, bad) {
-			if (!msg) { return; }
+	/* --- 首页订阅卡片：登录用户用注册邮箱订阅，提交前弹窗选推送频率 ---
+	   全部委托在 document 上，pjax 换页后的新卡片无需重新绑定 */
+	function bangSubNeedLogin() {
+		if (bangUser && bangUser.loggedIn) { return false; }
+		if (typeof authOpen === 'function') { authOpen('login'); }
+		return true;
+	}
+	function bangFreqMsg(host, text) {
+		var dlg = host && host.querySelector('[data-bang-freq-dialog]');
+		var msg = dlg && dlg.querySelector('[data-bang-freq-msg]');
+		if (dlg && dlg.open && msg) {
 			msg.textContent = text || '';
-			msg.classList.toggle('is-error', !!bad);
-		};
-		if (!mail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) {
-			say('请输入有效的电子邮箱。', true);
-			if (input) { input.focus(); }
+			msg.classList.toggle('is-error', ! ! text);
+			return true;
+		}
+		return false;
+	}
+	function bangSubToast(host, text) {
+		/* dialog 在 top layer，全局 toast 会被遮住；弹窗打开时就地提示 */
+		if (bangFreqMsg(host, text)) { return; }
+		if (typeof showToast === 'function') { showToast(text); return; }
+		var msg = host && host.querySelector('[data-bang-sub-msg]');
+		if (msg) { msg.textContent = text || ''; msg.classList.add('is-error'); }
+	}
+	/* 频率弹窗：记住来源卡片，确认后带 freq 提交订阅 */
+	var bangSubPendingHost = null;
+	function bangSubOpenFreq(host) {
+		if (bangSubNeedLogin()) { return; }
+		var dlg = host.querySelector('[data-bang-freq-dialog]');
+		if (!dlg || typeof dlg.showModal !== 'function') {
+			bangSubSubmit(host, 'daily');
 			return;
 		}
-		var url = form.getAttribute('data-rest') || (window.bangUser && window.bangUser.subscribeUrl) || '';
-		if (!url) { say('订阅服务暂不可用，请稍后再试。', true); return; }
-		var kpkSub = kpkScan(mail);
-		if (kpkSub) { showToast('邮箱包含违禁词「' + kpkSub + '」，可能无法通过审核'); }
-		var label = btn ? (btn.querySelector('span') || btn) : null;
+		bangSubPendingHost = host;
+		dlg.showModal();
+	}
+	function bangSubSubmit(host, freq) {
+		var form = host.querySelector('[data-bang-sub-form]');
+		var url = (form && form.getAttribute('data-rest')) || (window.bangUser && window.bangUser.subscribeUrl) || '';
+		if (!url) { bangSubToast(host, '订阅服务暂不可用，请稍后再试。'); return; }
+		var mail = (bangUser && bangUser.userEmail) || '';
+		if (!mail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) {
+			bangSubToast(host, '当前账号没有可用的邮箱，请到个人中心补充。');
+			return;
+		}
+		if (typeof kpkScan === 'function') {
+			var kpkSub = kpkScan(mail);
+			if (kpkSub) { bangSubToast(host, '邮箱包含违禁词「' + kpkSub + '」，可能无法通过审核'); }
+		}
+		var openBtn = host.querySelector('[data-bang-sub-open]');
+		var label = openBtn ? (openBtn.querySelector('span') || openBtn) : null;
 		var idle = label ? label.textContent : '';
-		if (btn) { btn.disabled = true; }
+		if (openBtn) { openBtn.disabled = true; }
 		if (label) { label.textContent = '提交中'; }
-		say('');
 		fetch(url, {
 			method: 'POST',
 			credentials: 'same-origin',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ email: mail, from: location.href })
+			/* 写请求必须带 nonce：否则 WP 的 rest_cookie_check_errors() 会把登录用户当成游客 */
+			headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': (bangUser && bangUser.restNonce) || '' },
+			body: JSON.stringify({ email: mail, freq: freq, from: location.href })
 		}).then(function (r) {
-			return r.json().then(function (data) { return { ok: r.ok, data: data || {} }; });
+			return r.json().then(function (data) { return { ok: r.ok, status: r.status, data: data || {} }; });
 		}).then(function (res) {
+			if (openBtn) { openBtn.disabled = false; }
+			if (label) { label.textContent = idle; }
+			if (res.status === 401) {
+				bangSubToast(host, '登录状态已失效，请重新登录后再订阅。');
+				if (typeof authOpen === 'function') { authOpen('login'); }
+				return;
+			}
 			if (!res.ok || !res.data.ok) {
 				throw new Error(res.data.message || '提交失败，请稍后再试。');
 			}
+			/* 订阅成功 / 频率已改：原地收起表单、显示确认，并补出测试推送按钮 */
 			host.classList.add('is-done');
+			var done = host.querySelector('[data-bang-sub-done]');
 			if (done) {
 				done.textContent = res.data.message || '订阅成功，感谢关注。';
 				done.hidden = false;
 			}
-			say('');
+			var state = host.querySelector('.bang-sub-state');
+			if (state) {
+				state.textContent = '已订阅 · ' + (res.data.freq === 'weekly' ? '每周一次' : '每天一次') + '，可在弹窗中测试推送或取消订阅。';
+				state.hidden = false;
+			}
+			/* 新订阅用户：首次订阅后把弹窗内的「测试推送 / 取消订阅」工具组显示出来 */
+			var tools = host.querySelector('[data-bang-freq-tools]');
+			if (tools) { tools.hidden = false; }
 		}).catch(function (err) {
-			if (btn) { btn.disabled = false; }
+			if (openBtn) { openBtn.disabled = false; }
 			if (label) { label.textContent = idle; }
-			say((err && err.message) || '提交失败，请稍后再试。', true);
+			bangSubToast(host, (err && err.message) || '提交失败，请稍后再试。');
 		});
+	}
+	function bangSubTestPush(host) {
+		if (bangSubNeedLogin()) { return; }
+		var url = (window.bangUser && window.bangUser.testPushUrl) || '';
+		if (!url) { bangSubToast(host, '测试推送暂不可用，请稍后再试。'); return; }
+		var btn = host.querySelector('[data-bang-sub-test]');
+		var idle = btn ? btn.textContent : '';
+		if (btn) { btn.disabled = true; btn.textContent = '发送中'; }
+		fetch(url, {
+			method: 'POST',
+			credentials: 'same-origin',
+			headers: { 'X-WP-Nonce': (bangUser && bangUser.restNonce) || '' }
+		}).then(function (r) {
+			return r.json().then(function (data) { return { ok: r.ok, status: r.status, data: data || {} }; });
+		}).then(function (res) {
+			if (btn) { btn.disabled = false; btn.textContent = idle; }
+			if (res.status === 401) {
+				bangSubToast(host, '登录状态已失效，请重新登录。');
+				if (typeof authOpen === 'function') { authOpen('login'); }
+				return;
+			}
+			bangSubToast(host, res.data.message || (res.ok ? '测试邮件已发送，请查收。' : '测试推送失败，请稍后再试。'));
+		}).catch(function (err) {
+			if (btn) { btn.disabled = false; btn.textContent = idle; }
+			bangSubToast(host, (err && err.message) || '测试推送失败，请稍后再试。');
+		});
+	}
+	function bangSubUnsubscribe(host) {
+		if (bangSubNeedLogin()) { return; }
+		var url = (window.bangUser && window.bangUser.unsubUrl) || '';
+		if (!url) { bangSubToast(host, '取消订阅暂不可用，请稍后再试。'); return; }
+		var btn = host.querySelector('[data-bang-sub-unsub]');
+		var idle = btn ? btn.textContent : '';
+		if (btn) { btn.disabled = true; btn.textContent = '处理中'; }
+		fetch(url, {
+			method: 'POST',
+			credentials: 'same-origin',
+			headers: { 'X-WP-Nonce': (bangUser && bangUser.restNonce) || '' }
+		}).then(function (r) {
+			return r.json().then(function (data) { return { ok: r.ok, status: r.status, data: data || {} }; });
+		}).then(function (res) {
+			if (btn) { btn.disabled = false; btn.textContent = idle; }
+			if (res.status === 401) {
+				bangSubToast(host, '登录状态已失效，请重新登录。');
+				if (typeof authOpen === 'function') { authOpen('login'); }
+				return;
+			}
+			if (!res.ok || !res.data.ok) {
+				throw new Error(res.data.message || '取消订阅失败，请稍后再试。');
+			}
+			/* 回到未订阅态：关弹窗、清确认/状态、收起工具组、主按钮改回「提交订阅」 */
+			var dlg = host.querySelector('[data-bang-freq-dialog]');
+			if (dlg && dlg.close) { dlg.close(); }
+			host.classList.remove('is-done');
+			var done = host.querySelector('[data-bang-sub-done]');
+			if (done) { done.hidden = true; }
+			var state = host.querySelector('.bang-sub-state');
+			if (state) { state.hidden = true; }
+			var tools = host.querySelector('[data-bang-freq-tools]');
+			if (tools) { tools.hidden = true; }
+			var openBtn = host.querySelector('[data-bang-sub-open]');
+			var label = openBtn ? (openBtn.querySelector('span') || openBtn) : null;
+			if (label) { label.textContent = '提交订阅'; }
+			bangSubToast(host, res.data.message || '已取消订阅。');
+		}).catch(function (err) {
+			if (btn) { btn.disabled = false; btn.textContent = idle; }
+			bangSubToast(host, (err && err.message) || '取消订阅失败，请稍后再试。');
+		});
+	}
+	document.addEventListener('click', function (e) {
+		if (!e.target || !e.target.closest) { return; }
+		var host = e.target.closest('[data-bang-sub]');
+		if (!host) { return; }
+		if (e.target.closest('[data-bang-sub-open]')) { bangSubOpenFreq(host); return; }
+		if (e.target.closest('[data-bang-sub-test]')) { bangSubTestPush(host); return; }
+		if (e.target.closest('[data-bang-sub-unsub]')) { bangSubUnsubscribe(host); return; }
+		if (e.target.closest('[data-bang-freq-cancel]')) {
+			var dlg = host.querySelector('[data-bang-freq-dialog]');
+			if (dlg && dlg.close) { dlg.close(); }
+			return;
+		}
+		if (e.target.closest('[data-bang-freq-ok]')) {
+			var checked = host.querySelector('[data-bang-freq-dialog] input[name="bang_freq"]:checked');
+			var freq = checked ? checked.value : 'daily';
+			var dialog = host.querySelector('[data-bang-freq-dialog]');
+			if (dialog && dialog.close) { dialog.close(); }
+			bangSubSubmit(host, freq);
+		}
 	});
 	/* 键盘翻页：← → / PageUp PageDown；阅读层 / 搜索 / 分享 / 灯箱 / 输入框打开时不抢键 */
 	document.addEventListener('keydown', function (e) {
+		if (e.key === 'Escape' && bangJumpPop) { bangJumpClose(); return; }
 		if (!uiOn('keyNavOn')) { return; }
 		var k = e.key;
 		var dir = (k === 'ArrowRight' || k === 'PageDown') ? 1 : (k === 'ArrowLeft' || k === 'PageUp') ? -1 : 0;
@@ -5339,6 +5614,43 @@
 		});
 	});
 
+	/* ---------- 说说锚点直达：/say/#say-<id> 滚动到对应卡片并高亮闪一下 ----------
+	   分享按钮复制的就是这个归档页锚点链接（见 inc/say.php）。首屏与 Swup 换页后各调一次；
+	   用 hash 文案识别，只对 #say-<纯数字> 生效，避免干扰 #search 等其它 hash。 */
+	function bangSayHashFocus() {
+		var m = /^#say-(\d+)$/.exec(location.hash || '');
+		if (!m) { return; }
+		var card = document.getElementById('say-' + m[1]);
+		if (!card || !card.classList || !card.classList.contains('say-card')) { return; }
+		var go = function () {
+			try { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+			catch (e) { card.scrollIntoView(); }
+			card.classList.remove('is-hash-focus');
+			void card.offsetWidth; /* 强制回流以便重复点击同一 hash 也能重播动画 */
+			card.classList.add('is-hash-focus');
+			setTimeout(function () { card.classList.remove('is-hash-focus'); }, 1700);
+		};
+		/* 延后一帧：等瀑布流分列 / 换页 scrollTo 都落定后再定位 */
+		setTimeout(go, 80);
+	}
+	/* 同页 hash 变化（地址栏改 /say/#say-<id> 或点站内锚点链接）也能定位 */
+	window.addEventListener('hashchange', bangSayHashFocus);
+
+	/* ---------- 说说卡片分享：复制 say 归档页锚点链接（/say/#say-<id>） ----------
+	   [data-bang-say-share] 的值由服务端渲染为归档页 + 卡片锚点；复用全局 copyText（含 http 兜底）+ toast。
+	   document 级委托，Swup 换页后无需重绑；按钮是 <button>，不会触发卡片 morph。 */
+	document.addEventListener('click', function (e) {
+		var btn = e.target && e.target.closest ? e.target.closest('[data-bang-say-share]') : null;
+		if (!btn) { return; }
+		e.preventDefault();
+		e.stopPropagation();
+		var url = btn.getAttribute('data-bang-say-share');
+		if (!url) { return; }
+		copyText(url).then(function (ok) {
+			showToast(ok ? '链接已复制' : '复制失败，请手动复制');
+		});
+	});
+
 	/* ---------- 0.13.27 友情链接：点卡片弹窗看详情，再点一次直接访问 ----------
 	   卡片是 <article data-bang-link-*>（不是链接），第一次点击只弹窗；
 	   弹窗里的卡片和「访问站点」都是真实 <a target="_blank">，第二次点击直接跳转，
@@ -5368,7 +5680,7 @@
 		var url = card.getAttribute('data-bang-link-url') || '';
 		if (!url) { return; }
 		var a = document.createElement('a');
-		a.href = url;
+		a.href = card.getAttribute('data-bang-link-go') || url;
 		a.target = '_blank';
 		a.rel = 'noopener noreferrer';
 		document.body.appendChild(a);
@@ -5381,25 +5693,25 @@
 		var url   = card.getAttribute('data-bang-link-url') || '';
 		var name  = card.getAttribute('data-bang-link-name') || '';
 		var desc  = card.getAttribute('data-bang-link-desc') || '';
-		var group = card.getAttribute('data-bang-link-group') || '';
 		var host  = card.getAttribute('data-bang-link-host') || '';
+		var icon  = card.getAttribute('data-bang-link-icon') || '';
 		if (!url) { return; }
 		bangLinkSet('[data-bang-link-d-name]', name);
 		bangLinkSet('[data-bang-link-d-host]', host);
 		bangLinkSet('[data-bang-link-d-desc]', desc);
-		bangLinkSet('[data-bang-link-d-group]', group);
-		bangLinkSet('[data-bang-link-d-initial]', (name || '?').trim().charAt(0).toUpperCase());
+		var initialEl = dlg.querySelector('[data-bang-link-d-initial] .bang-link-d-initial-text');
+		if (initialEl) { initialEl.textContent = (name || '?').trim().charAt(0).toUpperCase(); }
+		/* 弹窗头像：有图标显示图标，否则回退首字母 */
+		var avatar = dlg.querySelector('[data-bang-link-d-initial]');
+		var dIcon  = dlg.querySelector('[data-bang-link-d-initial] .bang-link-d-icon');
+		if (avatar) {
+			if (icon && dIcon) { dIcon.src = icon; dIcon.hidden = false; if (initialEl) { initialEl.hidden = true; } }
+			else { if (dIcon) { dIcon.hidden = true; dIcon.removeAttribute('src'); } if (initialEl) { initialEl.hidden = false; } }
+		}
 		var descRow = dlg.querySelector('[data-bang-link-d-desc]');
 		if (descRow) { descRow.hidden = !desc; }
-		var groupRow = dlg.querySelector('[data-bang-link-d-group-row]');
-		if (groupRow) { groupRow.hidden = !group; }
-		var dialogCard = dlg.querySelector('[data-bang-link-dialog-card]');
 		var visit = dlg.querySelector('[data-bang-link-visit]');
-		if (dialogCard) {
-			dialogCard.setAttribute('href', url);
-			dialogCard.setAttribute('aria-label', '访问 ' + name);
-		}
-		if (visit) { visit.setAttribute('href', url); }
+		if (visit) { visit.setAttribute('href', card.getAttribute('data-bang-link-go') || url); }
 		var vLabel = dlg.querySelector('[data-bang-link-visit]');
 		if (vLabel) {
 			/* 「访问站点」是 <a> 里的文字节点：英文界面下换文案，图标保留在后面 */
@@ -5817,7 +6129,6 @@
 			if (isTalkUrl(visit.to.url)) {
 				setTimeout(function () { openComments(true); }, 40);
 			}
-			parallaxReset(); /* 换页即清视差状态，新头图等下一条陀螺仪读数再接 */
 			setHeadState(toSingle, doc, bangSwupActive && toSingle);
 			/* 容器外的公共区（导航高亮 / body class / 头部态 / 页脚 / 标题）按新文档同步 */
 			syncChrome(doc, visit.to.url, toSingle);
@@ -5834,6 +6145,8 @@
 			if (!toSingle) {
 				window.scrollTo(0, restoreScroll ? homeScroll : 0);
 			}
+			/* /say/#say-<id>：换页落到说说归档时，滚动到对应卡片并高亮（须在 scrollTo 之后） */
+			bangSayHashFocus();
 			/* 文章页点搜索跳回首页（/#search）：交换后自动展开搜索弹窗并清掉临时 hash */
 			if (location.hash === '#search') {
 				try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ }
@@ -6182,17 +6495,44 @@
 			fetchSong(0, wantPlay);
 		}
 
-		function openStage(silent) {
+		/* 计算展开起点：把缩小后的面板中心（--bang-m-s 倍）对准触发按钮中心。
+		   面板默认居中于 stage，中心即视口中心；按钮中心与视口中心的差值即为 translate 位移。
+		   写入 --bang-m-tx/ty，展开时 transform:none 让面板放大并移动回居中原位，
+		   收起时再读同一位移，动画反向收回按钮——即"从按钮渐渐变成大面板"的共享元素转场。 */
+		var stageTrigger = null; /* 记住本次打开用的按钮，收起时沿同一轨迹收回 */
+		function setStageOrigin(trigger) {
+			if (!panel || !stage) { return; }
+			var from = trigger || stageTrigger || (mini && q('.bang-music-cover', mini));
+			if (!from) { panel.style.setProperty('--bang-m-tx', '0px'); panel.style.setProperty('--bang-m-ty', '0px'); return; }
+			var fr = from.getBoundingClientRect();
+			var bcx = fr.left + fr.width / 2;
+			var bcy = fr.top + fr.height / 2;
+			/* 面板布局中心 = offset 位置 + 半宽高；scale 以中心为原点，故位移用布局中心计算 */
+			var pcx = panel.offsetLeft + panel.offsetWidth / 2;
+			var pcy = panel.offsetTop + panel.offsetHeight / 2;
+			/* stage 是 fixed inset:0，其 rect 左上角即视口原点，offset 值本就相对它 */
+			var dx = bcx - pcx;
+			var dy = bcy - pcy;
+			if (!isFinite(dx) || !isFinite(dy)) { panel.style.setProperty('--bang-m-tx', '0px'); panel.style.setProperty('--bang-m-ty', '0px'); return; }
+			panel.style.setProperty('--bang-m-tx', dx.toFixed(1) + 'px');
+			panel.style.setProperty('--bang-m-ty', dy.toFixed(1) + 'px');
+		}
+		function openStage(silent, trigger) {
 			if (!stage) { return; }
 			/* 侧栏里的 mini 点开播放器时先收起抽屉：否则遮罩残留、
 			   且 body.bang-aside-open 给 #swup-wrapper 的 translateX 会让 fixed 面板错位 */
 			if (typeof bangDrawerOn === 'function') { bangDrawerOn(false); }
 			if (stageTimer) { clearTimeout(stageTimer); stageTimer = null; }
 			stage.hidden = false;
+			stageTrigger = trigger || (mini && q('.bang-music-cover', mini));
+			setStageOrigin(stageTrigger);
 			stageOpen = true;
-			/* 强制回流后加 is-open，触发容器 morph 展开动画 */
-			void stage.offsetWidth;
-			stage.classList.add('is-open');
+			/* FLIP：先强制 panel 回流，让"缩小并位移到按钮"的起始态真实绘制一帧，
+			   再在下一帧加 is-open 触发过渡。若同帧完成会被浏览器合并、丢掉起始帧导致"缺帧"。 */
+			void panel.offsetWidth;
+			requestAnimationFrame(function () {
+				if (stageOpen) { stage.classList.add('is-open'); }
+			});
 			/* 音乐单页：静默展开，只加载首曲不自动起播（无用户手势会被浏览器拦截） */
 			if (silent) {
 				if (!loaded && !audio.src) { fetchSong(0); }
@@ -6206,7 +6546,8 @@
 			if (!stage) { return; }
 			/* 关闭播放器时一并收起播放列表 */
 			if (listPanel && !listPanel.hidden) { closeList(); }
-			/* 先移除 is-open 播放收起动画，过渡结束后再 hidden */
+			/* 先移除 is-open 播放收起动画（缩放原点仍是触发按钮，收回到按钮），过渡结束后再 hidden */
+			setStageOrigin();
 			stage.classList.remove('is-open');
 			stageOpen = false;
 			if (stageTimer) { clearTimeout(stageTimer); }
@@ -6310,7 +6651,7 @@
 				if (t.closest('[data-bang-music-list-close]')) { e.preventDefault(); closeList(); return; }
 				var listItem = t.closest('[data-bang-music-list-index]');
 				if (listItem) { e.preventDefault(); playIndex(parseInt(listItem.getAttribute('data-bang-music-list-index'), 10), true); return; }
-				if (t.closest('[data-bang-music-open]')) { e.preventDefault(); openStage(); return; }
+				if (t.closest('[data-bang-music-open]')) { e.preventDefault(); openStage(false, t.closest('[data-bang-music-open]')); return; }
 				if (t.closest('[data-bang-music-close]')) { e.preventDefault(); closeStage(); return; }
 				if (t.closest('[data-bang-music-shuffle]')) {
 					e.preventDefault(); shuffle = !shuffle;
@@ -6327,7 +6668,7 @@
 
 			/* 折叠态：hover/focus 圆形唱片时，控制条横向浮出到侧栏右边。
 			   控制条 fixed 定位、不受 .pc-aside 的 overflow:hidden 裁切；
-			   侧栏气泡 .bang-side-tip 也在右边（唱片中心高度），控制条下移避开，两者不重叠。 */
+			   控制条与「音乐」气泡同处唱片右侧，浮出时用状态类抑制气泡，避免文案与按钮叠在一起。 */
 			var miniCtl = q('.bang-music-mini-ctl', mini);
 			var coverEl = q('.bang-music-cover', mini);
 			var ctlTimer = null;
@@ -6336,16 +6677,19 @@
 					if (!root.classList.contains('bang-aside-collapsed')) { return; }
 					var r = coverEl.getBoundingClientRect();
 					miniCtl.style.left = Math.round(r.right + 12) + 'px';
-					miniCtl.style.top = Math.round(r.top + r.height / 2 + 30) + 'px';
+					miniCtl.style.top = Math.round(r.top + r.height / 2) + 'px';
 				};
 				var openMiniCtl = function () {
 					if (ctlTimer) { clearTimeout(ctlTimer); ctlTimer = null; }
 					if (!root.classList.contains('bang-aside-collapsed')) { return; }
 					placeMiniCtl();
+					/* 控制条浮出时抑制「音乐」气泡：两者同在唱片右侧，会上下贴成一团 */
+					root.classList.add('bang-music-ctl-open');
 					miniCtl.classList.add('is-open');
 				};
 				var closeMiniCtl = function () {
 					if (ctlTimer) { clearTimeout(ctlTimer); ctlTimer = null; }
+					root.classList.remove('bang-music-ctl-open');
 					miniCtl.classList.remove('is-open');
 				};
 				/* 唱片与控制条之间有间隙，移出时留缓冲，避免鼠标路过间隙就收起 */
@@ -6406,6 +6750,15 @@
 		if (bangGeo.fullOff) { bangGeo.fullOff(); bangGeo.fullOff = null; }
 		if (bangGeo.info && bangGeo.info.close) { try { bangGeo.info.close(); } catch (e) {} }
 		bangGeo.info = null;
+		bangGeo.me = null;
+		bangGeo.curRow = null;
+		if (bangGeo.meMarker && bangGeo.meMarker.setMap) { try { bangGeo.meMarker.setMap(null); } catch (e) {} }
+		bangGeo.meMarker = null;
+		if (bangGeo.meOff) { bangGeo.meOff(); bangGeo.meOff = null; }
+		if (bangGeo.onAsideResize) {
+			window.removeEventListener('bang:aside-resize', bangGeo.onAsideResize);
+			bangGeo.onAsideResize = null;
+		}
 		if (bangGeo.map && typeof bangGeo.map.destroy === 'function') { try { bangGeo.map.destroy(); } catch (e) {} }
 		bangGeo.map = null;
 	}
@@ -6422,28 +6775,146 @@
 		});
 	}
 
+	/* 高德地图用 GCJ-02；浏览器原生定位返回 WGS-84，降级时转成同坐标系再算距离 */
+	function bangFpWgsToGcj(lng, lat) {
+		function outOfChina(lng, lat) { return lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271; }
+		function dLat(x, y) {
+			var r = -100 + 2 * x + 3 * y + .2 * y * y + .1 * x * y + .2 * Math.sqrt(Math.abs(x));
+			r += (20 * Math.sin(6 * x * Math.PI) + 20 * Math.sin(2 * x * Math.PI)) * 2 / 3;
+			r += (20 * Math.sin(y * Math.PI) + 40 * Math.sin(y / 3 * Math.PI)) * 2 / 3;
+			r += (160 * Math.sin(y / 12 * Math.PI) + 320 * Math.sin(y * Math.PI / 30)) * 2 / 3;
+			return r;
+		}
+		function dLng(x, y) {
+			var r = 300 + x + 2 * y + .1 * x * x + .1 * x * y + .1 * Math.sqrt(Math.abs(x));
+			r += (20 * Math.sin(6 * x * Math.PI) + 20 * Math.sin(2 * x * Math.PI)) * 2 / 3;
+			r += (20 * Math.sin(x * Math.PI) + 40 * Math.sin(x / 3 * Math.PI)) * 2 / 3;
+			r += (150 * Math.sin(x / 12 * Math.PI) + 300 * Math.sin(x / 30 * Math.PI)) * 2 / 3;
+			return r;
+		}
+		if (outOfChina(lng, lat)) { return [lng, lat]; }
+		var a = 6378245, ee = .00669342162296594323;
+		var dl = dLat(lng - 105, lat - 35), dg = dLng(lng - 105, lat - 35);
+		var rad = lat / 180 * Math.PI, magic = Math.sin(rad);
+		magic = 1 - ee * magic * magic;
+		var sq = Math.sqrt(magic);
+		dl = dl * 180 / ((a * (1 - ee)) / (magic * sq) * Math.PI);
+		dg = dg * 180 / (a / sq * Math.cos(rad) * Math.PI);
+		return [lng + dg, lat + dl];
+	}
+
+	/* 球面距离，返回公里 */
+	function bangFpDistanceKm(a, b) {
+		var R = 6371, rad = Math.PI / 180;
+		var dLat = (b[1] - a[1]) * rad, dLng = (b[0] - a[0]) * rad;
+		var la1 = a[1] * rad, la2 = b[1] * rad;
+		var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(la1) * Math.cos(la2) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+		return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+	}
+
+	/* 卡片上的「距你 X」文案；bangGeo.me 为 [lng,lat] 或 null */
+	function bangFpDistText(r) {
+		if (!bangGeo.me || !r || typeof r.lng === 'undefined' || typeof r.lat === 'undefined') { return '定位后显示距离'; }
+		var km = bangFpDistanceKm(bangGeo.me, [parseFloat(r.lng), parseFloat(r.lat)]);
+		return km < 1 ? ('距你 ' + Math.max(1, Math.round(km * 1000)) + ' 米') : ('距你 ' + km.toFixed(1) + ' 公里');
+	}
+
+	/* 获取用户位置：高德插件优先（GCJ-02），失败降级浏览器原生（转 GCJ-02）。
+	   记录发起时的地图实例，Swup 换页后旧回调直接丢弃，避免操作已销毁的 map。 */
+	function bangFpGetMe(done) {
+		var mapRef = bangGeo.map;
+		function finish(pos) {
+			if (bangGeo.map !== mapRef) { return; }
+			done(pos);
+		}
+		function viaNative() {
+			if (!navigator.geolocation) { finish(null); return; }
+			navigator.geolocation.getCurrentPosition(
+				function (p) { finish(bangFpWgsToGcj(p.coords.longitude, p.coords.latitude)); },
+				function () { finish(null); },
+				{ enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+			);
+		}
+		if (window.AMap && window.AMap.plugin) {
+			window.AMap.plugin('AMap.Geolocation', function () {
+				try {
+					var geo = new window.AMap.Geolocation({ enableHighAccuracy: true, timeout: 10000, showButton: false });
+					geo.getCurrentPosition(function (status, result) {
+						if (status === 'complete' && result && result.position) {
+							finish([result.position.lng, result.position.lat]);
+						} else {
+							viaNative();
+						}
+					});
+				} catch (e) { viaNative(); }
+			});
+		} else {
+			viaNative();
+		}
+	}
+
+	/* 关联内容类型：说说 / 图集 / 文章，决定卡片按钮文案 */
+	function bangFpKind(url) {
+		if (!url) { return 'article'; }
+		try {
+			var u = new URL(url, location.href);
+			if (/\/say\//.test(u.pathname) || /[?&]bang_say=/.test(u.search)) { return 'say'; }
+			if (/gallery/.test(u.pathname) || /[?&]bang_gal=/.test(u.search)) { return 'gallery'; }
+		} catch (e) {}
+		return 'article';
+	}
+
 	/* 文章卡片：封面 + 文章标题 + 时间 + 地点；进入文章用 <a> 让 Swup/Pjax 接管 */
 	function bangFpInfoHtml(r) {
-		var cover = r.article_cover || r.cover || '';
-		var title = r.article_title || r.name;
-		var html = '<div class="bang-fp-pop-body">';
+		var gallery = r.gallery || [];
+		var cover   = r.article_cover || r.cover || (gallery[0] && gallery[0].url) || '';
+		var title   = r.article_title || r.name;
+		/* 副标题不再重复标题里的足迹名，只留地点，精简文字 */
+		var place   = r.city || r.district || r.province || '';
+		var when    = r.article_date || r.visited || '';
+		var html = '<div data-bang-gallery>';
+		html += '<div class="bang-fp-pop-body">';
 		html += '<div class="bang-fp-pop-thumb">';
-		html += cover ? '<img src="' + bangGeoEscape(cover) + '" alt="">' : '<span>' + bangGeoEscape((title || '足').slice(0, 1)) + '</span>';
+		if (gallery.length > 1) {
+			/* 多图：卡片堆叠，最多三层，第一张在最上，右下角标出总张数 */
+			var stackN = Math.min(gallery.length, 3);
+			html += '<span class="bang-fp-pop-stack">';
+			for (var si = 0; si < stackN; si++) {
+				var simg = gallery[si] || {};
+				html += '<img src="' + bangGeoEscape(simg.url || simg.full || '') + '" alt="" style="--i:' + si + '">';
+			}
+			html += '<span class="bang-fp-pop-stack-n">' + gallery.length + '</span>';
+			html += '</span>';
+		} else {
+			html += cover ? '<img src="' + bangGeoEscape(cover) + '" alt="">' : '<span>' + bangGeoEscape((title || '足').slice(0, 1)) + '</span>';
+		}
 		html += '</div>';
 		html += '<div class="bang-fp-pop-info">';
 		html += '<h3 class="bang-fp-pop-title">' + bangGeoEscape(title) + '</h3>';
-		html += '<p class="bang-fp-pop-sub">' + bangGeoEscape(r.name) + (r.city ? ' · ' + bangGeoEscape(r.city) : '') + '</p>';
-		html += '<p class="bang-fp-pop-time">' + bangGeoEscape(r.article_date || r.visited || '') + '</p>';
+		if (place) { html += '<p class="bang-fp-pop-sub">' + bangGeoEscape(place) + '</p>'; }
+		if (when) { html += '<p class="bang-fp-pop-time">' + bangGeoEscape(when) + '</p>'; }
 		html += '<div class="bang-fp-pop-actions">';
-		if (r.article) { html += '<a class="bang-fp-pop-enter" href="' + bangGeoEscape(r.article) + '" data-bang-fp-enter>进入文章</a>'; }
+		if (r.article) {
+			var kind  = bangFpKind(r.article);
+			var label = 'gallery' === kind ? '查看图片' : ('say' === kind ? '查看说说' : '查看文章');
+			html += '<a class="bang-fp-pop-enter" href="' + bangGeoEscape(r.article) + '" data-bang-fp-enter>' + label + '</a>';
+		} else if (gallery.length || cover) {
+			/* 无关联链接但有图：用灯箱打开封面/图片墙，保证每条足迹都有「打开内容」入口 */
+			var pic = (gallery[0] && (gallery[0].full || gallery[0].url)) || cover || '';
+			html += '<a class="bang-fp-pop-enter" href="' + bangGeoEscape(pic) + '" data-bang-lightbox data-index="0" data-no-swup>查看图片</a>';
+		}
 		html += '<button class="bang-fp-pop-locate" type="button" data-bang-fp-locate>定位</button>';
+		/* 未定位时不显示「定位后显示距离」，定位成功后重建卡片再显示距离 */
+		var dt = bangFpDistText(r);
+		html += '<span class="bang-fp-pop-dist" data-bang-fp-dist>' + (bangGeo.me ? bangGeoEscape(dt) : '') + '</span>';
 		html += '</div>';
-		html += '</div></div>';
+		html += '</div></div></div>';
 		return html;
 	}
 
 	/* 生成 InfoWindow 卡片节点，事件直接绑在节点上（不依赖全局委托） */
 	function bangFpBuildCard(r, onClose) {
+		bangGeo.curRow = r; /* 记录当前卡片，定位成功后可原地刷新距离 */
 		var div = document.createElement('div');
 		div.className = 'bang-fp-pop';
 		div.innerHTML = '<button class="bang-fp-pop-close" type="button" data-bang-fp-close aria-label="关闭">×</button>' + bangFpInfoHtml(r);
@@ -6508,8 +6979,10 @@
 				var points = [];
 				rows.forEach(function (r) {
 					points.push([r.lng, r.lat]);
-					var dot = r.article_cover
-						? '<img src="' + bangGeoEscape(r.article_cover) + '" alt="">'
+					/* 缩略图优先关联文章封面，回退足迹自身封面（特色图/图片墙首图），都没有才用文字首字 */
+					var dotImg = r.article_cover || r.cover || '';
+					var dot = dotImg
+						? '<img src="' + bangGeoEscape(dotImg) + '" alt="">'
 						: bangGeoEscape((r.name || '足').slice(0, 1));
 					var content = '<div class="bang-fp-marker"><span class="bang-fp-marker-dot">' + dot + '</span><span class="bang-fp-marker-label">' + bangGeoEscape(r.name) + '</span></div>';
 					var marker = new AMap.Marker({ position: [r.lng, r.lat], content: content, anchor: 'bottom-center' });
@@ -6628,6 +7101,61 @@
 				if (bangGeo.info && bangGeo.info.close) { bangGeo.info.close(); }
 			});
 		}
+		/* 我的位置：请求定位 → 打点 + 居中 + 刷新卡片距离；标记不进 bangGeo.markers 以免打乱按年索引 */
+		var meBtn = wrap.querySelector('[data-bang-fp-locate-me]');
+		if (meBtn) {
+			var meLabel = meBtn.querySelector('.bang-fp-locate-label');
+			var meLabelOld = meLabel ? meLabel.textContent : '';
+			var onMe = function () {
+				if (meBtn.classList.contains('is-loading')) { return; }
+				meBtn.classList.add('is-loading');
+				if (meLabel) { meLabel.textContent = '定位中'; }
+				bangFpGetMe(function (pos) {
+					meBtn.classList.remove('is-loading');
+					if (!pos) {
+						if (meLabel) { meLabel.textContent = meLabelOld; }
+						showToast('定位失败，请检查浏览器定位权限');
+						return;
+					}
+					bangGeo.me = pos;
+					if (meLabel) { meLabel.textContent = '已定位'; }
+					meBtn.classList.add('is-on');
+					if (window.AMap && bangGeo.map) {
+						if (bangGeo.meMarker && bangGeo.meMarker.setMap) { bangGeo.meMarker.setMap(null); }
+						var meHtml = '<div class="bang-fp-me-marker"><span class="bang-fp-me-dot"></span><span class="bang-fp-me-label">我的位置</span></div>';
+						bangGeo.meMarker = new window.AMap.Marker({ position: pos, content: meHtml, anchor: 'bottom-center', zIndex: 300 });
+						bangGeo.meMarker.setMap(bangGeo.map);
+						bangGeo.map.setZoomAndCenter(12, pos);
+					}
+					/* 若当前有卡片打开，原地重建以刷新距离文案 */
+					if (bangGeo.curRow && bangGeo.info) {
+						bangGeo.info.setContent(bangFpBuildCard(bangGeo.curRow, function () { bangGeo.info.close(); }));
+					}
+					showToast('已获取你的位置');
+				});
+			};
+			meBtn.addEventListener('click', onMe);
+			bangGeo.meOff = function () { meBtn.removeEventListener('click', onMe); bangGeo.meOff = null; };
+		}
+		/* 按年卡片：点某条 → 定位到对应标记并弹卡片（复用地图标记卡片） */
+		var years = document.querySelector('.bang-fp-years');
+		if (years) {
+			years.addEventListener('click', function (e) {
+				var btn = e.target.closest('[data-bang-fp-idx]');
+				if (!btn) { return; }
+				var idx = parseInt(btn.getAttribute('data-bang-fp-idx'), 10);
+				var hit = bangGeo.markers && bangGeo.markers[idx];
+				if (!hit || !bangGeo.map) { return; }
+				bangGeo.info.setContent(bangFpBuildCard(hit.row, function () { bangGeo.info.close(); }));
+				bangGeo.info.open(bangGeo.map, hit.marker.getPosition());
+				bangGeo.map.setZoomAndCenter(13, [hit.row.lng, hit.row.lat]);
+			});
+		}
+		/* 侧栏折叠/展开会改变地图宽度（折叠时右侧卡片出现），延迟到布局稳定后 resize */
+		bangGeo.onAsideResize = function () {
+			setTimeout(function () { try { if (bangGeo.map) { bangGeo.map.resize(); } } catch (e) {} }, 340);
+		};
+		window.addEventListener('bang:aside-resize', bangGeo.onAsideResize);
 	}
 
 	/* 图集查看器活动上下文：document 级委托只在初始化时绑一次，换页只替换当前引用，
@@ -6647,7 +7175,6 @@
 		var countEl = viewer.querySelector('[data-bang-gal-count]');
 		var metaEl  = viewer.querySelector('[data-bang-gal-meta]');
 		var openEl  = viewer.querySelector('.bang-gal-viewer-open');
-		var pureBtn = viewer.querySelector('[data-bang-gal-pure]');
 		var thumbs  = Array.prototype.slice.call(viewer.querySelectorAll('[data-bang-gal-jump]'));
 		/* 纯享层：全屏纯图片，控件默认隐藏、鼠标移动唤醒，ESC 退出 */
 		var pureOverlay = null;
@@ -6657,6 +7184,16 @@
 		function pureBuild() {
 			if (pureOverlay) { return; }
 			var single = items.length <= 1;
+			/* 复用查看器翻页按钮里的真 SVG 图标，不用 ← → 这类文字符号充当图标 */
+			var navSvg = viewer.querySelector('[data-bang-gal-prev] .bang-icon');
+			var prevSvg = navSvg ? navSvg.outerHTML : '';
+			var nextNav = viewer.querySelector('[data-bang-gal-next] .bang-icon');
+			var nextSvg = nextNav ? nextNav.outerHTML : '';
+			/* 提示按功能分组：翻页（多图才显示）与退出各自带图标，逻辑清晰 */
+			var hintHtml = '<span class="bang-gal-pure-hint-item"><kbd class="bang-gal-pure-kbd">ESC</kbd><span>退出</span></span>';
+			if (!single) {
+				hintHtml = '<span class="bang-gal-pure-hint-item"><span class="bang-gal-pure-hint-keys">' + prevSvg + nextSvg + '</span><span>翻页</span></span>' + hintHtml;
+			}
 			pureOverlay = document.createElement('div');
 			pureOverlay.className = 'bang-gal-pure';
 			pureOverlay.setAttribute('role', 'dialog');
@@ -6667,15 +7204,11 @@
 				+ (single ? '' : '<button class="bang-gal-pure-prev" type="button" aria-label="上一张"></button><button class="bang-gal-pure-next" type="button" aria-label="下一张"></button>')
 				+ '<button class="bang-gal-pure-exit" type="button" aria-label="退出纯享"></button>'
 				+ '<span class="bang-gal-pure-count"></span>'
-				+ (single ? '<span class="bang-gal-pure-hint">ESC 退出</span>' : '<span class="bang-gal-pure-hint">ESC 退出 · ← → 翻页</span>')
+				+ '<div class="bang-gal-pure-hint">' + hintHtml + '</div>'
 				+ '</div>';
 			document.body.appendChild(pureOverlay);
 			pureImg = pureOverlay.querySelector('.bang-gal-pure-img');
 			pureCount = pureOverlay.querySelector('.bang-gal-pure-count');
-			var navSvg = viewer.querySelector('[data-bang-gal-prev] .bang-icon');
-			var prevSvg = navSvg ? navSvg.outerHTML : '';
-			var nextNav = viewer.querySelector('[data-bang-gal-next] .bang-icon');
-			var nextSvg = nextNav ? nextNav.outerHTML : '';
 			var purePrevBtn = pureOverlay.querySelector('.bang-gal-pure-prev');
 			var pureNextBtn = pureOverlay.querySelector('.bang-gal-pure-next');
 			if (purePrevBtn && prevSvg) { purePrevBtn.innerHTML = prevSvg; }
@@ -6717,7 +7250,6 @@
 			pureImg.alt = it.title || '';
 			if (pureCount) { pureCount.textContent = (idx + 1) + ' / ' + items.length; }
 		}
-		if (pureBtn) { pureBtn.addEventListener('click', pureOpen); }
 		var start   = Math.max(0, Math.min(items.length - 1, Number(viewer.getAttribute('data-bang-gal-start')) || 0));
 		var idx = start;
 		if (openEl) {
@@ -7063,11 +7595,9 @@
 		}, 120);
 	});
 
-	/* PWA：注册 Service Worker + 「安装到桌面」入口。
+	/* PWA：只注册 Service Worker，安装提示交给浏览器原生处理。
 	   只缓存静态资源（见 inc/pwa.php 的 SW），页面 / 登录态 / 接口始终走网络，
-	   与 Swup 无刷新导航不冲突。beforeinstallprompt 只在支持的浏览器触发一次，
-	   捕获后显示侧栏安装按钮；用户拒绝后本次会话不再重复打扰。 */
-	var bangPwaDeferred = null;
+	   与 Swup 无刷新导航不冲突。 */
 	function bangPwaInit() {
 		var cfg = (window.bangUser && bangUser.pwa) || {};
 		if (!cfg.on) { return; }
@@ -7076,33 +7606,7 @@
 		if (secure && 'serviceWorker' in navigator && cfg.swUrl) {
 			navigator.serviceWorker.register(cfg.swUrl, { scope: '/' }).catch(function () {});
 		}
-		/* 已在独立窗口里运行就不显示安装入口 */
-		var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
-		if (standalone) { return; }
-		var btn = document.querySelector('[data-bang-pwa-install]');
-		if (btn) {
-			if (bangPwaDeferred) { btn.classList.add('is-available'); }
-			btn.addEventListener('click', function () {
-				if (!bangPwaDeferred) { showToast('当前浏览器暂不支持安装，请用菜单中的「添加到主屏幕」'); return; }
-				bangPwaDeferred.prompt();
-				bangPwaDeferred.userChoice.then(function (choice) {
-					if (choice && choice.outcome === 'accepted') { showToast('正在安装到桌面'); }
-					bangPwaDeferred = null;
-					btn.classList.remove('is-available');
-				}).catch(function () {});
-			}, false);
-		}
-		/* 安装提示事件只能捕获一次，必须 preventDefault 否则浏览器自己弹 */
-		window.addEventListener('beforeinstallprompt', function (e) {
-			e.preventDefault();
-			bangPwaDeferred = e;
-			if (btn) { btn.classList.add('is-available'); }
-		}, false);
-		window.addEventListener('appinstalled', function () {
-			bangPwaDeferred = null;
-			if (btn) { btn.classList.remove('is-available'); }
-			showToast('已安装到桌面');
-		}, false);
+		/* 不再拦截 beforeinstallprompt，由浏览器自行提示安装 */
 	}
 
 	function bangGeoScan() {
@@ -7156,6 +7660,8 @@
 		bangGeoScan();
 		/* 说说瀑布流：首屏按最短列分配卡片 */
 		bangSayMasonry();
+		/* 直访 /say/#say-<id>：滚动到对应说说卡片并高亮 */
+		bangSayHashFocus();
 		/* 多语言：首屏按浏览器语言自动识别并开始翻译 */
 		bangTranslateInit();
 		/* 暂时禁用 syncSegButtons(); */

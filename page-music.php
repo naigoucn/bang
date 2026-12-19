@@ -13,10 +13,7 @@ get_header();
 ?>
 <div id="swup-wrapper">
 	<main id="main" class="wrap bang-music-solo-page">
-		<header class="bang-page-head">
-			<h1 class="bang-page-title"><?php echo esc_html__( '音乐', 'bang' ); ?></h1>
-			<p class="bang-page-sub"><?php echo esc_html__( '正在播放 · 戴上耳机，慢慢听', 'bang' ); ?></p>
-		</header>
+		<?php bang_page_head( __( '音乐', 'bang' ), __( '正在播放 · 戴上耳机，慢慢听', 'bang' ) ); ?>
 		<p class="bang-page-empty"><?php echo esc_html__( '播放器已在下方展开，用底部控制栏切歌、看歌词。', 'bang' ); ?></p>
 	</main>
 </div>
